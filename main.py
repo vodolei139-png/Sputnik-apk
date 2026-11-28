@@ -13,7 +13,8 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.popup import Popup
 from kivy.core.window import Window
-from kivy.graphics import Color, Rectangle, PushMatrix, PopMatrix, Rotate
+from kivy.graphics import (Color, Rectangle, PushMatrix, PopMatrix, Rotate,
+                           Translate)
 
 FONT_REGULAR = 'fonts/Montserrat-Regular.ttf'
 FONT_BOLD = 'fonts/Montserrat-Bold.ttf'
@@ -21,7 +22,7 @@ FONT_BOLD = 'fonts/Montserrat-Bold.ttf'
 ANDROID = False
 ANDROID_ERR = ''
 try:
-    from jnius import autoclass, cast
+    from jnius import autoclass, cast, PythonJavaClass, java_method
     from android.permissions import request_permissions, Permission
     ANDROID = True
     MediaRecorder = autoclass('android.media.MediaRecorder')
@@ -41,13 +42,36 @@ try:
     UriCls = autoclass('android.net.Uri')
     FileCls = autoclass('java.io.File')
     PythonActivity = autoclass('org.kivy.android.PythonActivity')
+
+    class AccelListener(PythonJavaClass):
+        """Слушатель акселерометра: пишет наклон в приложение."""
+        __javainterfaces__ = ['android/hardware/SensorEventListener']
+
+        def __init__(self, app):
+            super(AccelListener, self).__init__()
+            self.app = app
+            self.app.ax = 0.0
+            self.app.ay = 0.0
+
+        @java_method('(Landroid/hardware/Sensor;I)V')
+        def onAccuracyChanged(self, sensor, accuracy):
+            pass
+
+        @java_method('(Landroid/hardware/SensorEvent;)V')
+        def onSensorChanged(self, event):
+            try:
+                values = event.values
+                self.app.ax = float(values[0])
+                self.app.ay = float(values[1])
+            except Exception:
+                pass
 except Exception:
     ANDROID = False
 
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
-APP_VERSION = '1.3'
+APP_VERSION = '1.4'
 LONG_TAP_SEC = 0.8
 
 
@@ -61,6 +85,19 @@ def with_bg(widget, rgba):
         widget._bg_rect.size = widget.size
 
     widget.bind(pos=_sync, size=_sync)
+    return widget
+
+
+def with_translate(widget):
+    """Позволяет сдвигать виджет целиком, меняя widget._trans.x/y."""
+    try:
+        with widget.canvas.before:
+            PushMatrix()
+            widget._trans = Translate()
+        with widget.canvas.after:
+            PopMatrix()
+    except Exception as e:
+        print('with_translate failed:', e)
     return widget
 
 
@@ -429,6 +466,13 @@ class DictaphoneApp(App):
         self.timer_event = None
         self.player = None
         self.play_event = None
+        self.ax = 0.0
+        self.ay = 0.0
+        self.px = 0.0
+        self.py = 0.0
+        self.parallax_on = False
+        self._accel_listener = None
+        self._sensor_manager = None
         self.load_notes()
 
     def build(self):
@@ -437,13 +481,18 @@ class DictaphoneApp(App):
         content = BoxLayout(orientation='vertical', padding=10, spacing=8)
         content.size_hint = (1, 1)
 
-        wm_center = WatermarkLabel(
+        # сдвиг всего содержимого за наклоном телефона
+        with_translate(content)
+        self.content_trans = getattr(content, '_trans', None)
+
+        wm_center = with_translate(WatermarkLabel(
             text='SPUTNIK',
             font_name=FONT_BOLD,
             font_size='70sp',
             color=(0.05, 0.2, 0.5, 0.05),
-        )
+        ))
         root.add_widget(wm_center)
+        self.wm_trans = getattr(wm_center, '_trans', None)
 
         wm_corner = WatermarkLabel(
             text='SPUTNIK • v' + APP_VERSION,
@@ -564,8 +613,47 @@ class DictaphoneApp(App):
                 ])
             except Exception as e:
                 self.show_status('Разрешения: ' + str(e))
+            self.start_parallax()
 
         return root
+
+    def start_parallax(self):
+        """Включает параллакс: слушаем акселерометр, сдвигаем слои."""
+        try:
+            ContextCls = autoclass('android.content.Context')
+            SensorManagerCls = autoclass('android.hardware.SensorManager')
+            SensorCls = autoclass('android.hardware.Sensor')
+            sm = PythonActivity.mActivity.getSystemService(
+                ContextCls.SENSOR_SERVICE)
+            sensor = sm.getDefaultSensor(SensorCls.TYPE_ACCELEROMETER)
+            if sensor is None:
+                print('accelerometer not available')
+                return
+            self._accel_listener = AccelListener(self)
+            self._sensor_manager = sm
+            sm.registerListener(
+                self._accel_listener, sensor,
+                SensorManagerCls.SENSOR_DELAY_NORMAL)
+            self.parallax_on = True
+            Clock.schedule_interval(self.tick_parallax, 1 / 30)
+        except Exception as e:
+            print('accel init failed:', e)
+
+    def tick_parallax(self, dt):
+        try:
+            tx = max(-1.0, min(1.0, self.ax / 9.8))
+            ty = max(-1.0, min(1.0, self.ay / 9.8))
+            self.px += (tx - self.px) * 0.15
+            self.py += (ty - self.py) * 0.15
+            if self.content_trans is not None:
+                self.content_trans.x = self.px * 8
+                self.content_trans.y = self.py * 6
+            if self.wm_trans is not None:
+                # водяной знак дальше от глаза: уходит сильнее и в другую сторону
+                self.wm_trans.x = -self.px * 30
+                self.wm_trans.y = -self.py * 20
+        except Exception:
+            pass
 
     def share_uri(self, uri_obj, mime_type, title):
         """Отправляет один uri через системное меню. Возвращает True/False."""
