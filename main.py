@@ -11,6 +11,7 @@ from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
 from kivy.uix.textinput import TextInput
 from kivy.uix.scrollview import ScrollView
+from kivy.uix.popup import Popup
 from kivy.core.window import Window
 from kivy.graphics import Color, Rectangle, PushMatrix, PopMatrix, Rotate
 
@@ -46,7 +47,8 @@ except Exception:
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
-APP_VERSION = '1.2'
+APP_VERSION = '1.3'
+LONG_TAP_SEC = 0.8
 
 
 def with_bg(widget, rgba):
@@ -64,8 +66,7 @@ def with_bg(widget, rgba):
 
 class RaiseButton(Button):
     """Кнопка с выпуклостью. База — штатная заливка Kivy с подкраской,
-    объёмные кромки рисуются поверх и защищены: если рисунка не удастся,
-    кнопка всё равно останется видимой."""
+    объёмные кромки рисуются поверх и защищены."""
 
     def __init__(self, base=(0.5, 0.5, 0.5, 1), **kwargs):
         self.base_color = tuple(base)
@@ -137,6 +138,43 @@ class WatermarkLabel(Label):
         self._rot.angle = self._angle
 
 
+class LongTapArea(BoxLayout):
+    """Контейнер, который срабатывает при удержании пальца LONG_TAP_SEC секунд.
+    Перемещение пальца (скролл списка) и отпускание отменяют срабатывание.
+    Событие не перехватывает — вложенные кнопки продолжают работать."""
+
+    def __init__(self, on_long_tap, **kwargs):
+        super(LongTapArea, self).__init__(**kwargs)
+        self._cb = on_long_tap
+        self._ev = None
+        try:
+            self.bind(on_touch_down=self._on_down,
+                      on_touch_move=self._on_cancel,
+                      on_touch_up=self._on_cancel)
+        except Exception as e:
+            print('LongTapArea init failed:', e)
+
+    def _on_down(self, inst, touch):
+        try:
+            if self._ev is None and self.collide_point(*touch.pos):
+                self._ev = Clock.schedule_once(self._fire, LONG_TAP_SEC)
+        except Exception as e:
+            print('LongTapArea down failed:', e)
+        return False
+
+    def _on_cancel(self, *args):
+        if self._ev:
+            self._ev.cancel()
+            self._ev = None
+
+    def _fire(self, dt):
+        self._ev = None
+        try:
+            self._cb()
+        except Exception as e:
+            print('long tap failed:', e)
+
+
 class WrapLabel(Label):
     def __init__(self, on_layout_change=None, **kwargs):
         super(WrapLabel, self).__init__(**kwargs)
@@ -168,7 +206,8 @@ class NoteItem(BoxLayout):
         (1.0, 0.68, 0.6, 1),
     ]
 
-    def __init__(self, note, index, on_play, on_share, on_delete, **kwargs):
+    def __init__(self, note, index, on_play, on_share, on_delete, on_edit,
+                 **kwargs):
         super(NoteItem, self).__init__(**kwargs)
         self.note = note
         self._armed = False
@@ -179,7 +218,8 @@ class NoteItem(BoxLayout):
         self.height = 78
         with_bg(self, self.PALETTE[index % len(self.PALETTE)])
 
-        left = BoxLayout(
+        left = LongTapArea(
+            on_long_tap=lambda: on_edit(self.note),
             orientation='vertical',
             size_hint_x=0.48,
             spacing=2,
@@ -432,7 +472,7 @@ class DictaphoneApp(App):
         content.add_widget(header)
 
         self.lbl_status = Label(
-            text='Готов к записи',
+            text='Готов к записи • долгий тап по заметке — редактировать',
             font_name=FONT_REGULAR,
             color=(0.6, 0.1, 0.1, 1),
             font_size='12sp',
@@ -605,6 +645,59 @@ class DictaphoneApp(App):
         except Exception:
             self.show_status('Ошибка отправки: ' + (fallback or 'нет файла'))
         return False
+
+    def edit_note(self, note):
+        """Открывает окно редактирования текста заметки."""
+        current = note.get('text') or ''
+        if current == '(без текста)':
+            current = ''
+        content = BoxLayout(orientation='vertical', spacing=8, padding=8)
+        ti = TextInput(
+            text=current,
+            font_name=FONT_REGULAR,
+            multiline=True,
+            size_hint_y=None,
+            height=220,
+        )
+        btns = BoxLayout(orientation='horizontal', size_hint_y=None, height=52, spacing=8)
+        btn_save = RaiseButton(
+            text='СОХРАНИТЬ',
+            font_name=FONT_BOLD,
+            font_size='14sp',
+            base=(0.1, 0.5, 0.25, 1),
+        )
+        btn_cancel = RaiseButton(
+            text='ОТМЕНА',
+            font_name=FONT_REGULAR,
+            font_size='14sp',
+            base=(0.4, 0.4, 0.45, 1),
+        )
+        btns.add_widget(btn_save)
+        btns.add_widget(btn_cancel)
+        content.add_widget(ti)
+        content.add_widget(btns)
+        popup = Popup(
+            title='Редактировать заметку',
+            content=content,
+            size_hint=(0.92, 0.55),
+            auto_dismiss=False,
+        )
+
+        def do_save(*a):
+            note['text'] = ti.text.strip() or '(без текста)'
+            self.save_notes()
+            self.refresh_notes_ui(search=self.txt_search.text.strip().lower())
+            popup.dismiss()
+            self.show_status('Заметка изменена')
+
+        def do_cancel(*a):
+            popup.dismiss()
+            self.show_status('Редактирование отменено')
+
+        btn_save.bind(on_release=do_save)
+        btn_cancel.bind(on_release=do_cancel)
+        popup.open()
+        self.show_status('Редактирование: измените текст и нажмите СОХРАНИТЬ')
 
     def stop_play(self):
         if self.play_event:
@@ -989,7 +1082,8 @@ class DictaphoneApp(App):
             return
         for index, note in enumerate(notes):
             self.list_container.add_widget(
-                NoteItem(note, index, self.play_note, self.share_note, self.delete_note)
+                NoteItem(note, index, self.play_note, self.share_note,
+                         self.delete_note, self.edit_note)
             )
 
     def show_status(self, text):
