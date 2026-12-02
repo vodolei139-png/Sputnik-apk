@@ -71,7 +71,7 @@ except Exception:
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
-APP_VERSION = '1.4'
+APP_VERSION = '1.5'
 LONG_TAP_SEC = 0.8
 
 
@@ -342,7 +342,9 @@ def read_stream_size(src):
 
 
 def create_media_entry(data, filename, mime_type, collection, relative_path):
-    """Создаёт свежую запись в MediaStore и возвращает (uri_obj, uri_str, размер)."""
+    """Создаёт свежую запись в MediaStore и возвращает (uri_obj, uri_str, размер).
+    После сохранения проверяет фактическое имя: некоторые прошивки дописывают
+    расширение второй раз — тогда переименовывает обратно."""
     resolver = PythonActivity.mActivity.getContentResolver()
     values = ContentValues()
     values.put('title', filename)
@@ -385,6 +387,26 @@ def create_media_entry(data, filename, mime_type, collection, relative_path):
     except Exception as e:
         print('fresh pending update failed:', e)
 
+    actual_name = None
+    try:
+        cursor = resolver.query(uri, None, None, None, None)
+        if cursor is not None and cursor.moveToFirst():
+            idx = cursor.getColumnIndex('_display_name')
+            if idx >= 0:
+                actual_name = str(cursor.getString(idx))
+            cursor.close()
+    except Exception as e:
+        print('name check failed:', e)
+
+    if actual_name and actual_name != filename:
+        print('MediaStore renamed:', actual_name, '-> fixing to', filename)
+        try:
+            fix = ContentValues()
+            fix.put('_display_name', filename)
+            resolver.update(uri, fix, None, None)
+        except Exception as e:
+            print('rename fix failed:', e)
+
     readback = -1
     try:
         src = resolver.openInputStream(uri)
@@ -394,7 +416,6 @@ def create_media_entry(data, filename, mime_type, collection, relative_path):
         print('fresh readback failed:', e)
 
     return uri, str(uri), readback
-
 
 def save_to_music(temp_path):
     filename = 'rec_' + time.strftime('%Y%m%d_%H%M%S') + '.m4a'
