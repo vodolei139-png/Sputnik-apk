@@ -71,7 +71,7 @@ except Exception:
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
-APP_VERSION = '1.6'
+APP_VERSION = '1.7'
 LONG_TAP_SEC = 0.8
 
 
@@ -344,17 +344,14 @@ def read_stream_size(src):
 def create_media_entry(data, filename, mime_type, collection, relative_path):
     """Создаёт свежую запись в MediaStore и возвращает
     (uri_obj, uri_str, размер, фактическое_имя).
-    Прошивки сами дописывают расширение по mime_type, поэтому в базу
-    передаём только основу имени без расширения, а потом читаем,
-    что получилось фактически, и работаем с этим."""
+    Без is_pending: на некоторых прошивках переход pending->готово
+    повторно дописывает расширение к имени. Пишем сразу начисто."""
     resolver = PythonActivity.mActivity.getContentResolver()
-    base = filename.rsplit('.', 1)[0] if '.' in filename else filename
     values = ContentValues()
-    values.put('title', base)
-    values.put('_display_name', base)
+    values.put('title', filename)
+    values.put('_display_name', filename)
     values.put('mime_type', mime_type)
     values.put('relative_path', relative_path)
-    values.put('is_pending', '1')
 
     uri = None
     try:
@@ -364,7 +361,7 @@ def create_media_entry(data, filename, mime_type, collection, relative_path):
 
     if uri is None:
         values2 = ContentValues()
-        values2.put('title', base)
+        values2.put('title', filename)
         values2.put('mime_type', mime_type)
         values2.put('relative_path', relative_path)
         try:
@@ -372,7 +369,7 @@ def create_media_entry(data, filename, mime_type, collection, relative_path):
         except Exception as e:
             print('fresh base insert failed:', e)
     if uri is None:
-        return None, '', -1, base
+        return None, '', -1, filename
 
     try:
         out_stream = resolver.openOutputStream(uri)
@@ -381,16 +378,9 @@ def create_media_entry(data, filename, mime_type, collection, relative_path):
         out_stream.close()
     except Exception as e:
         print('fresh write failed:', e)
-        return None, '', -1, base
+        return None, '', -1, filename
 
-    try:
-        up = ContentValues()
-        up.put('is_pending', '0')
-        resolver.update(uri, up, None, None)
-    except Exception as e:
-        print('fresh pending update failed:', e)
-
-    actual_name = base
+    actual_name = filename
     try:
         cursor = resolver.query(uri, None, None, None, None)
         if cursor is not None and cursor.moveToFirst():
@@ -411,7 +401,6 @@ def create_media_entry(data, filename, mime_type, collection, relative_path):
 
     print('actual media name:', actual_name)
     return uri, str(uri), readback, actual_name
-
 
 def save_to_music(temp_path):
     filename = 'rec_' + time.strftime('%Y%m%d_%H%M%S') + '.m4a'
