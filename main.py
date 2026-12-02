@@ -71,7 +71,7 @@ except Exception:
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
-APP_VERSION = '1.7'
+APP_VERSION = '1.8'
 LONG_TAP_SEC = 0.8
 
 
@@ -673,10 +673,15 @@ class DictaphoneApp(App):
         intent.setType(mime_type)
         intent.addFlags(1)
 
-        try:
-            intent.putExtra(IntentCls.EXTRA_TITLE, StringCls(title))
-        except Exception as e:
+       try:
+            # Имя без расширения: некоторые мессенджеры при сохранении
+            # вложения сами дописывают расширение, и от полного имени
+            # получается двойное.
+            base_title = title.rsplit('.', 1)[0] if '.' in title else title
+            intent.putExtra(IntentCls.EXTRA_TITLE, StringCls(base_title))
+         except Exception as e:
             print('title extra failed:', e)
+
 
         try:
             label = cast('java.lang.CharSequence', StringCls('запись'))
