@@ -71,7 +71,7 @@ except Exception:
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
-APP_VERSION = '1.9'
+APP_VERSION = '1.10'
 LONG_TAP_SEC = 0.8
 
 
@@ -441,7 +441,7 @@ def save_to_music(temp_path):
     result['sdk'] = sdk
     if sdk >= 29:
         uri, uri_str, readback, actual_name = create_media_entry(
-            data, filename, 'audio/mp4',
+            data, filename, 'None',
             MediaStoreAudio.EXTERNAL_CONTENT_URI, RECORD_DIR)
         if uri is None:
             result['note'] = 'MediaStore: запись не создана'
