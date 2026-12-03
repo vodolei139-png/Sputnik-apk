@@ -441,7 +441,7 @@ def save_to_music(temp_path):
     result['sdk'] = sdk
     if sdk >= 29:
         uri, uri_str, readback, actual_name = create_media_entry(
-            data, filename, 'None',
+            data, filename, 'audio/mp4',
             MediaStoreAudio.EXTERNAL_CONTENT_URI, RECORD_DIR)
         if uri is None:
             result['note'] = 'MediaStore: запись не создана'
