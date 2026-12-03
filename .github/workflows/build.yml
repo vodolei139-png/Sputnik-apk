@@ -1,5 +1,8 @@
 name: Build APK
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [ main ]
@@ -113,14 +116,12 @@ jobs:
           git push origin "$TAG"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-      - name: Release
+      - name: Publish to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.tag.outputs.tag }}
+          tag_name: v1.10
+          name: Sputnik v1.10
+          body: Диктофон Sputnik, версия 1.10
           files: bin/*.apk
-          body: |
-            Сборка из коммита: ${{ github.sha }}
-            Дата: ${{ github.event.head_commit.timestamp }}
-            Файлы сборки: buildozer.spec, main.py, .github/workflows/build.yml
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
