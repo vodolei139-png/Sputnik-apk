@@ -9,6 +9,8 @@ version = 1.11
 icon.filename = %(source.dir)s/icon.png
 presplash.filename = %(source.dir)s/presplash.png
 
+p4a.branch = 2024.10.1
+
 requirements = python3,kivy,pyjnius
 
 orientation = portrait
