@@ -32,6 +32,8 @@ jobs:
 
       - name: Build with Buildozer
         run: |
+          echo 'pip<26' > /home/runner/pip_cap.txt
+          export PIP_CONSTRAINT=/home/runner/pip_cap.txt
           export JAVA_HOME=/usr/lib/jvm/temurin-17-jdk-amd64
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
           set +e
