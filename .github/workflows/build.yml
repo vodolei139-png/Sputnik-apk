@@ -109,9 +109,9 @@ jobs:
       - name: Publish to Releases
         uses: softprops/action-gh-release@v2
         with:
-         tag_name: v1.10
-         name: Sputnik v1.10
-         body: Диктофон Sputnik, версия 1.10
+         tag_name: v1.11
+         name: Sputnik v1.11
+         body: Диктофон Sputnik, версия 1.11 — метки для записей
          files: bin/*.apk
         env:
          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
