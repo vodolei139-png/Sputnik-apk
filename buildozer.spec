@@ -11,7 +11,7 @@ presplash.filename = %(source.dir)s/presplash.png
 
 p4a.branch = v2026.05.09
 
-requirements = python3=3.11.9,kivy,pyjnius
+requirements = python3==3.11.9,kivy,pyjnius
 
 orientation = portrait
 
