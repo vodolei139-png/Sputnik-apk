@@ -5,13 +5,13 @@ package.name = sputnik
 package.domain = org.vodolei
 source.dir = .
 source.include_exts = py,png,jpg,kv,txt,ttf
-version = 1.11
+version = 1.12
 icon.filename = %(source.dir)s/icon.png
 presplash.filename = %(source.dir)s/presplash.png
 
 p4a.branch = v2026.05.09
 
-requirements = python3==3.11.9,hostpython3==3.11.9,kivy,pyjnius
+requirements = python3==3.11.9,hostpython3==3.11.9,kivy,pyjnius,fpdf2
 
 orientation = portrait
 
