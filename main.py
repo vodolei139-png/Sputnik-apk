@@ -71,8 +71,35 @@ except Exception:
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
-APP_VERSION = '1.10'
+APP_VERSION = '1.11'
 LONG_TAP_SEC = 0.8
+DEFAULT_TAG = 'Без темы'
+
+TAG_COLORS = [
+    (0.4, 0.7, 1.0, 1),
+    (0.5, 0.9, 0.6, 1),
+    (1.0, 0.75, 0.5, 1),
+    (0.9, 0.6, 1.0, 1),
+    (1.0, 0.6, 0.7, 1),
+    (0.7, 0.9, 0.95, 1),
+]
+
+
+def tag_color(tag):
+    try:
+        idx = sum(ord(c) for c in str(tag)) % len(TAG_COLORS)
+    except Exception:
+        idx = 0
+    return TAG_COLORS[idx]
+
+
+def all_tags(notes):
+    tags = []
+    for n in notes:
+        t = n.get('tag') or DEFAULT_TAG
+        if t not in tags:
+            tags.append(t)
+    return tags
 
 
 def with_bg(widget, rgba):
@@ -252,15 +279,35 @@ class NoteItem(BoxLayout):
         self.spacing = 4
         self.padding = (6, 5, 6, 5)
         self.size_hint_y = None
-        self.height = 78
+        self.height = 100
         with_bg(self, self.PALETTE[index % len(self.PALETTE)])
 
+        tag = note.get('tag') or DEFAULT_TAG
         left = LongTapArea(
             on_long_tap=lambda: on_edit(self.note),
             orientation='vertical',
             size_hint_x=0.48,
             spacing=2,
         )
+
+        badge = with_bg(Label(
+            text=' ' + tag + ' ',
+            font_name=FONT_REGULAR,
+            font_size='10sp',
+            color=(0.1, 0.1, 0.1, 1),
+            size_hint=(None, None),
+            height=18,
+        ), tag_color(tag))
+
+        def _fit_badge(inst, *a):
+            inst.width = max(40, inst.texture_size[0] + 8)
+
+        badge.bind(texture_size=_fit_badge)
+        tag_row = BoxLayout(orientation='horizontal', size_hint_y=None, height=20)
+        tag_row.add_widget(badge)
+        tag_row.add_widget(Label(size_hint_x=1))
+        left.add_widget(tag_row)
+
         left.add_widget(Label(
             text=note.get('date', ''),
             font_name=FONT_BOLD,
@@ -271,7 +318,7 @@ class NoteItem(BoxLayout):
         ))
 
         def _relayout(text_height):
-            new_h = max(78, 22 + 2 + int(text_height) + 12)
+            new_h = max(100, 20 + 2 + 22 + 2 + int(text_height) + 12)
             if new_h != self.height:
                 self.height = new_h
 
@@ -340,12 +387,12 @@ def read_stream_size(src):
             buf.append(c)
         return len(buf)
 
+
 def create_media_entry(data, filename, mime_type, collection, relative_path):
     """Создаёт свежую запись в MediaStore и возвращает
     (uri_obj, uri_str, размер, фактическое_имя).
-    Если mime_type равен None, в базу не пишем mime: тогда прошивка не
-    дописывает расширение, имя остаётся без точки, и мессенджеры,
-    дописывающие своё расширение при сохранении, дают одиночное."""
+    Имя в базу уходит без расширения (прошивки сами дописывают его по
+    mime_type), затем читаем, что получилось фактически."""
     resolver = PythonActivity.mActivity.getContentResolver()
     base = filename.rsplit('.', 1)[0] if '.' in filename else filename
     values = ContentValues()
@@ -369,6 +416,7 @@ def create_media_entry(data, filename, mime_type, collection, relative_path):
     if uri is None:
         values2 = ContentValues()
         values2.put('title', base)
+        values2.put('mime_type', mime_type)
         values2.put('relative_path', relative_path)
         try:
             uri = resolver.insert(collection, values2)
@@ -407,6 +455,7 @@ def create_media_entry(data, filename, mime_type, collection, relative_path):
 
     print('actual media name:', actual_name)
     return uri, str(uri), readback, actual_name
+
 
 def save_to_music(temp_path):
     filename = 'rec_' + time.strftime('%Y%m%d_%H%M%S') + '.m4a'
@@ -486,6 +535,8 @@ class DictaphoneApp(App):
         self.parallax_on = False
         self._accel_listener = None
         self._sensor_manager = None
+        self.current_tag = 'Все'
+        self._tag_buttons = []
         self.load_notes()
 
     def build(self):
@@ -607,12 +658,19 @@ class DictaphoneApp(App):
         self.txt_search.bind(text=self.on_search)
         content.add_widget(self.txt_search)
 
+        self.filter_scroll = ScrollView(do_scroll_y=False, size_hint_y=None, height=46)
+        self.filter_row = BoxLayout(orientation='horizontal', size_hint=(None, 1), spacing=6)
+        self.filter_row.bind(minimum_width=self.filter_row.setter('width'))
+        self.filter_scroll.add_widget(self.filter_row)
+        content.add_widget(self.filter_scroll)
+
         self.list_container = BoxLayout(orientation='vertical', size_hint_y=None, spacing=6)
         self.list_container.bind(minimum_height=self.list_container.setter('height'))
         scroll = ScrollView(do_scroll_x=False)
         scroll.add_widget(self.list_container)
         content.add_widget(scroll)
 
+        self.refresh_filter_ui()
         self.refresh_notes_ui()
 
         root.add_widget(content)
@@ -629,6 +687,40 @@ class DictaphoneApp(App):
             self.start_parallax()
 
         return root
+
+    def refresh_filter_ui(self):
+        """Строит строку кнопок меток: Все + существующие метки."""
+        self.filter_row.clear_widgets()
+        self._tag_buttons = []
+
+        tags = all_tags(self.notes)
+        if self.current_tag not in (['Все'] + tags):
+            self.current_tag = 'Все'
+
+        names = ['Все'] + sorted(tags)
+
+        def make_btn(name):
+            selected = (name == self.current_tag)
+            btn = RaiseButton(
+                text=name,
+                font_name=FONT_REGULAR,
+                font_size='11sp',
+                base=(0.1, 0.35, 0.65, 1) if selected else (0.5, 0.5, 0.55, 1),
+                size_hint=(None, 1),
+                width=max(80, 16 + len(name) * 9),
+            )
+
+            def on_tap(*a):
+                self.current_tag = name
+                self.refresh_filter_ui()
+                self.refresh_notes_ui(search=self.txt_search.text.strip().lower())
+
+            btn.bind(on_release=on_tap)
+            self._tag_buttons.append(btn)
+            self.filter_row.add_widget(btn)
+
+        for name in names:
+            make_btn(name)
 
     def start_parallax(self):
         """Включает параллакс: слушаем акселерометр, сдвигаем слои."""
@@ -749,18 +841,80 @@ class DictaphoneApp(App):
         return False
 
     def edit_note(self, note):
-        """Открывает окно редактирования текста заметки."""
+        """Открывает окно редактирования текста и метки заметки."""
         current = note.get('text') or ''
         if current == '(без текста)':
             current = ''
+        current_tag = note.get('tag') or DEFAULT_TAG
+        selected_tag = [current_tag]
+
         content = BoxLayout(orientation='vertical', spacing=8, padding=8)
         ti = TextInput(
             text=current,
             font_name=FONT_REGULAR,
             multiline=True,
             size_hint_y=None,
-            height=220,
+            height=180,
         )
+        content.add_widget(ti)
+
+        content.add_widget(Label(
+            text='Метка записи:',
+            font_name=FONT_REGULAR,
+            color=(0.2, 0.2, 0.3, 1),
+            font_size='12sp',
+            size_hint_y=None,
+            height=20,
+        ))
+
+        tag_scroll = ScrollView(do_scroll_y=False, size_hint_y=None, height=44)
+        tag_row = BoxLayout(orientation='horizontal', size_hint=(None, 1), spacing=6)
+        tag_row.bind(minimum_width=tag_row.setter('width'))
+        tag_scroll.add_widget(tag_row)
+
+        tag_btns = []
+
+        def restyle():
+            for name, btn in tag_btns:
+                if name == selected_tag[0]:
+                    btn.set_base((0.1, 0.35, 0.65, 1))
+                else:
+                    btn.set_base((0.5, 0.5, 0.55, 1))
+
+        def make_tag_btn(name):
+            btn = RaiseButton(
+                text=name,
+                font_name=FONT_REGULAR,
+                font_size='11sp',
+                base=(0.5, 0.5, 0.55, 1),
+                size_hint=(None, 1),
+                width=max(80, 16 + len(name) * 9),
+            )
+
+            def on_tap(*a):
+                selected_tag[0] = name
+                restyle()
+
+            btn.bind(on_release=on_tap)
+            tag_btns.append((name, btn))
+            tag_row.add_widget(btn)
+
+        make_tag_btn(DEFAULT_TAG)
+        for t in all_tags(self.notes):
+            if t != DEFAULT_TAG:
+                make_tag_btn(t)
+        restyle()
+        content.add_widget(tag_scroll)
+
+        ti_new_tag = TextInput(
+            hint_text='Новая метка (необязательно, перекрывает выбор)',
+            font_name=FONT_REGULAR,
+            multiline=False,
+            size_hint_y=None,
+            height=44,
+        )
+        content.add_widget(ti_new_tag)
+
         btns = BoxLayout(orientation='horizontal', size_hint_y=None, height=52, spacing=8)
         btn_save = RaiseButton(
             text='СОХРАНИТЬ',
@@ -776,19 +930,25 @@ class DictaphoneApp(App):
         )
         btns.add_widget(btn_save)
         btns.add_widget(btn_cancel)
-        content.add_widget(ti)
         content.add_widget(btns)
         popup = Popup(
             title='Редактировать заметку',
             content=content,
-            size_hint=(0.92, 0.55),
+            size_hint=(0.92, 0.75),
             auto_dismiss=False,
         )
 
         def do_save(*a):
+            new_tag = ti_new_tag.text.strip()
+            if new_tag:
+                note['tag'] = new_tag
+            else:
+                note['tag'] = selected_tag[0]
             note['text'] = ti.text.strip() or '(без текста)'
             self.save_notes()
-            self.refresh_notes_ui(search=self.txt_search.text.strip().lower())
+            self.refresh_filter_ui()
+            self.refresh_notes_ui(
+                search=self.txt_search.text.strip().lower())
             popup.dismiss()
             self.show_status('Заметка изменена')
 
@@ -799,7 +959,7 @@ class DictaphoneApp(App):
         btn_save.bind(on_release=do_save)
         btn_cancel.bind(on_release=do_cancel)
         popup.open()
-        self.show_status('Редактирование: измените текст и нажмите СОХРАНИТЬ')
+        self.show_status('Редактирование: текст и метка, затем СОХРАНИТЬ')
 
     def stop_play(self):
         if self.play_event:
@@ -847,6 +1007,7 @@ class DictaphoneApp(App):
         if note in self.notes:
             self.notes.remove(note)
         self.save_notes()
+        self.refresh_filter_ui()
         self.refresh_notes_ui()
         self.show_status('Заметка удалена')
 
@@ -930,6 +1091,7 @@ class DictaphoneApp(App):
             'path': '',
             'uri': '',
             'filename': '',
+            'tag': self.current_tag if self.current_tag != 'Все' else DEFAULT_TAG,
         }
         result = save_to_music(temp_path)
         note['path'] = result['path']
@@ -941,15 +1103,16 @@ class DictaphoneApp(App):
         self.save_notes()
         self.txt_note.text = ''
         self.temp_path = None
+        self.refresh_filter_ui()
         self.refresh_notes_ui()
         if result['note']:
             self.show_status('Сохранено только внутри приложения: ' + result['note'])
         else:
             self.show_status(
-                'Записано: файл {} б, uri {} б, Android {}'.format(
+                'Записано: метка {}, файл {} б, uri {} б'.format(
+                    note['tag'],
                     result.get('size', -1),
-                    result.get('readback', -1),
-                    result.get('sdk', '?')))
+                    result.get('readback', -1)))
 
     def export_notes(self, *args):
         if not self.notes:
@@ -964,6 +1127,7 @@ class DictaphoneApp(App):
         for i, note in enumerate(self.notes):
             lines.append('--- Заметка {}'.format(i + 1))
             lines.append('Дата: ' + note.get('date', ''))
+            lines.append('Метка: ' + (note.get('tag') or DEFAULT_TAG))
             lines.append('Текст: ' + (note.get('text') or '(без текста)'))
             lines.append('Файл: ' + (note.get('filename') or '-'))
             lines.append('')
@@ -1149,6 +1313,9 @@ class DictaphoneApp(App):
                     data = json.load(f)
                 if isinstance(data, list):
                     self.notes = data
+            for n in self.notes:
+                if not n.get('tag'):
+                    n['tag'] = DEFAULT_TAG
         except Exception as e:
             print('load_notes error:', e)
 
@@ -1168,11 +1335,14 @@ class DictaphoneApp(App):
     def refresh_notes_ui(self, search=''):
         self.list_container.clear_widgets()
         notes = self.notes
+        if self.current_tag != 'Все':
+            notes = [n for n in notes
+                     if (n.get('tag') or DEFAULT_TAG) == self.current_tag]
         if search:
             notes = [n for n in notes if search in (n.get('text') or '').lower()]
         if not notes:
             empty_lbl = Label(
-                text='Заметок пока нет — нажмите кнопку Начать запись',
+                text='Заметок нет — попробуйте другую метку или начните запись',
                 font_name=FONT_REGULAR,
                 color=(0.45, 0.45, 0.45, 1),
                 font_size='13sp',
