@@ -14,7 +14,7 @@ requirements = python3==3.11.9,hostpython3==3.11.9,kivy,pyjnius,fpdf2
 orientation = portrait
 fullscreen = 0
 android.permissions = RECORD_AUDIO
-android.api = 31
+android.api = 34
 android.minapi = 24
 android.archs = arm64-v8a
 android.allow_backup = True
