@@ -58,6 +58,10 @@ jobs:
           export PIP_CONSTRAINT=/home/runner/pip_cap.txt
           export JAVA_HOME=/usr/lib/jvm/temurin-17-jdk-amd64
           set +e
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libtool libltdl-dev autoconf automake pkg-config
           yes | buildozer android debug > build_log.txt 2>&1
           tail -n 200 build_log.txt
           REQ=$(find .buildozer -name requirements.txt -not -path '*doc*' | head -n 1)
