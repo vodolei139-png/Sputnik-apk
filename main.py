@@ -1021,7 +1021,9 @@ class DictaphoneApp(App):
             return
         try:
             if not os.path.isdir(self.user_data_dir):
-                os.makedirs(self.user_data_dir)
+
+
+               os.makedirs(self.user_data_dir)
             self.temp_path = os.path.join(self.user_data_dir, 'rec_tmp.m4a')
             if os.path.exists(self.temp_path):
                 os.remove(self.temp_path)
@@ -1388,34 +1390,91 @@ class DictaphoneApp(App):
     def show_status(self, text):
         self.lbl_status.text = text
         print('[STATUS]', text)
-def crash_to_file(traceback_text):
-    """Сохраняет traceback в общедоступную папку, чтобы его можно было
-    прочитать файл-менеджером (без adb)."""
-    text = ('SPUTNIK CRASH v' + APP_VERSION + '\n'
-            + time.strftime('%d.%m.%Y %H:%M') + '\n'
-            + traceback_text)
-    if ANDROID:
-        try:
-            create_media_entry(
-                text.encode('utf-8'), 'sputnik_crash.txt', 'text/plain',
-                MediaStoreDownloads.EXTERNAL_CONTENT_URI, EXPORT_DIR)
-            return
-        except Exception:
-            pass
+
+# ---------- аварийный лог: пишет сбой в файл и показывает на экране ----------
+import sys
+import traceback
+
+
+def _crash_write(text):
+    """Сохраняет traceback во все доступные места. Возвращает список путей."""
+    saved = []
+    candidates = []
     try:
-        with open('crash_log.txt', 'w', encoding='utf-8') as f:
-            f.write(text)
+        # внутренняя память приложения — пишется всегда, без разрешений
+        candidates.append(os.path.join(os.path.expanduser('~'), 'sputnik_crash.txt'))
     except Exception:
         pass
+    try:
+        # общая папка — видно из файл-менеджера (если есть право записи)
+        candidates.append('/sdcard/Download/Sputnik/sputnik_crash.txt')
+    except Exception:
+        pass
+    for path in candidates:
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'a', encoding='utf-8') as f:
+                f.write(time.strftime('[%Y-%m-%d %H:%M:%S]\n') + text + '\n')
+            saved.append(path)
+        except Exception:
+            pass
+    return saved
+
+
+def _excepthook(t, v, tb):
+    txt = ''.join(traceback.format_exception(t, v, tb))
+    _crash_write(txt)
+    print('[CRASH]', txt)
+
+
+sys.excepthook = _excepthook
+
+
+class CrashApp(App):
+    """Резервное окно: показывает traceback, если основной интерфейс не поднялся."""
+
+    def __init__(self, text, saved_paths, **kwargs):
+        super(CrashApp, self).__init__(**kwargs)
+        self._text = text
+        self._saved = saved_paths
+
+    def build(self):
+        title = 'Ошибка запуска — сфотографируйте экран'
+        if self._saved:
+            title += ' (лог: ' + ', '.join(self._saved) + ')'
+        root = BoxLayout(orientation='vertical', padding=8, spacing=6)
+        root.add_widget(Label(
+            text=title,
+            font_size='12sp',
+            color=(1, 0.35, 0.3, 1),
+            size_hint_y=None,
+            height=36,
+        ))
+        scroll = ScrollView()
+        lbl = Label(
+            text=self._text[-2400:],
+            font_size='10sp',
+            color=(1, 1, 1, 1),
+            halign='left',
+            valign='top',
+        )
+        def _upd(inst, w):
+            inst.text_size = (w, None)
+            inst.height = max(1, inst.texture_size[1])
+        lbl.bind(width=_upd, texture_size=_upd)
+        scroll.add_widget(lbl)
+        root.add_widget(scroll)
+        return root
 
 
 if __name__ == '__main__':
     try:
         DictaphoneApp().run()
     except Exception:
-        import traceback
+        _txt = traceback.format_exc()
+        _saved = _crash_write(_txt)
+        print('[CRASH]', _txt)
         try:
-            crash_to_file(traceback.format_exc())
-        except Exception:
-            pass
-        raise
+            CrashApp(_txt, _saved).run()
+        except Exception as e:
+            print('crash window failed:', e)
