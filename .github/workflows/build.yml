@@ -38,16 +38,20 @@ jobs:
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
           set +e
           - name: Seed SDK components
-        run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          yes | sdkmanager "platform-tools" "platforms;android-31" "build-tools;34.0.0" > /dev/null
-          SDK=~/.buildozer/android/platform/android-sdk
-          mkdir -p "$SDK"
-          [ -d "$SDK/build-tools" ]     || ln -sfn /usr/local/lib/android/sdk/build-tools     "$SDK/build-tools"
-          [ -d "$SDK/platforms" ]      || ln -sfn /usr/local/lib/android/sdk/platforms      "$SDK/platforms"
-          [ -d "$SDK/platform-tools" ] || ln -sfn /usr/local/lib/android/sdk/platform-tools "$SDK/platform-tools"
-          [ -d "$SDK/licenses" ]       || ln -sfn /usr/local/lib/android/sdk/licenses       "$SDK/licenses"
+          run: |
+           yes | sdkmanager --licenses > /dev/null 2>&1 || true
+           yes | sdkmanager "platform-tools" "platforms;android-31" "build-tools;34.0.0" > /dev/null 2>&1 || true
+           SDKDIR="$HOME/.buildozer/android/platform/android-sdk"
+           mkdir -p "$SDKDIR" for c in build-tools platforms platform-tools licenses; do 
+           [ -e "$SDKDIR/$c" ] || ln -sfn "$ANDROID_HOME/$c" "$SDKDIR/$c" done
 
+           yes | sdkmanager "platform-tools" "platforms;android-31" "build-tools;34.0.0" > /dev/null
+           SDK=~/.buildozer/android/platform/android-sdk
+           mkdir -p "$SDK"
+           [ -d "$SDK/build-tools" ]     || ln -sfn /usr/local/lib/android/sdk/build-tools     "$SDK/build-tools"
+           [ -d "$SDK/platforms" ]      || ln -sfn /usr/local/lib/android/sdk/platforms      "$SDK/platforms"
+           [ -d "$SDK/platform-tools" ] || ln -sfn /usr/local/lib/android/sdk/platform-tools "$SDK/platform-tools"
+           [ -d "$SDK/licenses" ]       || ln -sfn /usr/local/lib/android/sdk/licenses       "$SDK/licenses"
           yes | buildozer android debug > build_log.txt 2>&1
           tail -n 200 build_log.txt
           REQ=$(find .buildozer -name requirements.txt -not -path '*doc*' | head -n 1)
