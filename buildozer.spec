@@ -4,12 +4,12 @@ title = MICROFON
 package.name = sputnik
 package.domain = org.vodolei
 source.dir = .
-source.include_exts = py,png,jpg,kv,txt,ttf
-version = 1.12
+source.include_exts = py,png,jpg,kv,txt,ttf,pdf
+version = 1.12.1
 icon.filename = %(source.dir)s/icon.png
 presplash.filename = %(source.dir)s/presplash.png
 
-android.build_tools_version = 34.0.0
+android.skip_update = True
 
 p4a.branch = v2026.05.09
 
