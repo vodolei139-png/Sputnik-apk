@@ -15,9 +15,11 @@ from kivy.uix.popup import Popup
 from kivy.core.window import Window
 from kivy.graphics import (Color, Rectangle, PushMatrix, PopMatrix, Rotate,Translate)
 
+
 FONT_REGULAR = 'fonts/Montserrat-Regular.ttf'
 FONT_BOLD = 'fonts/Montserrat-Bold.ttf'
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
+
 
 FPDF = None
 FPDF_ERR = ''
@@ -25,6 +27,7 @@ try:
     from fpdf import FPDF
 except Exception as e:
     FPDF_ERR = str(e)
+
 
 ANDROID = False
 ANDROID_ERR = ''
@@ -36,11 +39,11 @@ try:
     AudioSource = autoclass('android.media.MediaRecorder$AudioSource')
     OutputFormat = autoclass('android.media.MediaRecorder$OutputFormat')
     AudioEncoder = autoclass('android.media.MediaRecorder$AudioEncoder')
-    Environment = autoclass('android.os.Environment')
-    BuildVersion = autoclass('android.os.Build$VERSION')
     ContentValues = autoclass('android.content.ContentValues')
     MediaStoreAudio = autoclass('android.provider.MediaStore$Audio$Media')
     MediaStoreDownloads = autoclass('android.provider.MediaStore$Downloads')
+    BuildVersion = autoclass('android.os.Build$VERSION')
+    Environment = autoclass('android.os.Environment')
     MediaPlayer = autoclass('android.media.MediaPlayer')
     IntentCls = autoclass('android.content.Intent')
     ClipDataCls = autoclass('android.content.ClipData')
@@ -50,9 +53,11 @@ try:
     FileCls = autoclass('java.io.File')
     PythonActivity = autoclass('org.kivy.android.PythonActivity')
 
+
     class AccelListener(PythonJavaClass):
         """Слушатель акселерометра: пишет наклон в приложение."""
         __javainterfaces__ = ['android/hardware/SensorEventListener']
+
 
         def __init__(self, app):
             super(AccelListener, self).__init__()
@@ -60,9 +65,11 @@ try:
             self.app.ax = 0.0
             self.app.ay = 0.0
 
+
         @java_method('(Landroid/hardware/Sensor;I)V')
         def onAccuracyChanged(self, sensor, accuracy):
             pass
+
 
         @java_method('(Landroid/hardware/SensorEvent;)V')
         def onSensorChanged(self, event):
@@ -72,8 +79,10 @@ try:
                 self.app.ay = float(values[1])
             except Exception:
                 pass
-except Exception:
+except Exception as e:
     ANDROID = False
+    ANDROID_ERR = str(e)
+
 
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
@@ -81,6 +90,7 @@ NOTES_FILE = 'notes.json'
 APP_VERSION = '1.12.1'
 LONG_TAP_SEC = 0.8
 DEFAULT_TAG = 'Без темы'
+
 
 TAG_COLORS = [
     (0.4, 0.7, 1.0, 1),
@@ -97,6 +107,7 @@ def tag_color(tag):
         idx = 0
     return TAG_COLORS[idx]
 
+
 def all_tags(notes):
     tags = []
     for n in notes:
@@ -105,16 +116,19 @@ def all_tags(notes):
             tags.append(t)
     return tags
 
+
 def with_bg(widget, rgba):
     with widget.canvas.before:
         widget._bg = Color(*rgba)
         widget._bg_rect = Rectangle(pos=widget.pos, size=widget.size)
+
 
     def _sync(instance, value):
         widget._bg_rect.pos = widget.pos
         widget._bg_rect.size = widget.size
     widget.bind(pos=_sync, size=_sync)
     return widget
+
 
 def with_translate(widget):
     """Позволяет сдвигать виджет целиком, меняя widget._trans.x/y."""
@@ -127,6 +141,7 @@ def with_translate(widget):
     except Exception as e:
         print('with_translate failed:', e)
     return widget
+
 
 class RaiseButton(Button):
     """Кнопка с выпуклостью. База — штатная заливка Kivy с подкраской,
@@ -145,6 +160,7 @@ class RaiseButton(Button):
             Clock.schedule_once(self._redraw, 0)
         except Exception as e:
             print('RaiseButton init failed:', e)
+
 
     def set_base(self, color):
         self.base_color = tuple(color)
@@ -192,10 +208,12 @@ class WatermarkLabel(Label):
             PopMatrix()
         self.bind(pos=self._sync_rot, size=self._sync_rot)
 
+
     def _sync_rot(self, *args):
         self._rot.origin = self.center
         self._rot.axis = (0, 0, 1)
         self._rot.angle = self._angle
+
 
 class LongTapArea(BoxLayout):
     """Контейнер, который срабатывает при удержании пальца LONG_TAP_SEC секунд.
@@ -211,6 +229,7 @@ class LongTapArea(BoxLayout):
                       on_touch_up=self._on_cancel)
         except Exception as e:
             print('LongTapArea init failed:', e)
+
 
     def _on_down(self, inst, touch):
         try:
@@ -367,6 +386,8 @@ def fpdf_status():
     return msg
 
 
+
+
 def read_stream_size(src):
     try:
         return len(bytes(src.readAllBytes()))
@@ -397,6 +418,8 @@ def build_pdf(notes):
         def head(txt, size):
             pdf.set_font(family, 'B', size)
             pdf.multi_cell(0, size * 0.7, txt)
+
+
 
 
         def body(txt, size):
@@ -1365,5 +1388,34 @@ class DictaphoneApp(App):
     def show_status(self, text):
         self.lbl_status.text = text
         print('[STATUS]', text)
+def crash_to_file(traceback_text):
+    """Сохраняет traceback в общедоступную папку, чтобы его можно было
+    прочитать файл-менеджером (без adb)."""
+    text = ('SPUTNIK CRASH v' + APP_VERSION + '\n'
+            + time.strftime('%d.%m.%Y %H:%M') + '\n'
+            + traceback_text)
+    if ANDROID:
+        try:
+            create_media_entry(
+                text.encode('utf-8'), 'sputnik_crash.txt', 'text/plain',
+                MediaStoreDownloads.EXTERNAL_CONTENT_URI, EXPORT_DIR)
+            return
+        except Exception:
+            pass
+    try:
+        with open('crash_log.txt', 'w', encoding='utf-8') as f:
+            f.write(text)
+    except Exception:
+        pass
+
+
 if __name__ == '__main__':
-    DictaphoneApp().run()
+    try:
+        DictaphoneApp().run()
+    except Exception:
+        import traceback
+        try:
+            crash_to_file(traceback.format_exc())
+        except Exception:
+            pass
+        raise
