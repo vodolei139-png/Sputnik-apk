@@ -9,6 +9,8 @@ version = 1.12
 icon.filename = %(source.dir)s/icon.png
 presplash.filename = %(source.dir)s/presplash.png
 
+android.build_tools_version = 34.0.0
+
 p4a.branch = v2026.05.09
 
 requirements = python3==3.11.9,hostpython3==3.11.9,kivy,pyjnius,fpdf2
@@ -22,7 +24,6 @@ android.api = 31
 android.minapi = 24
 android.archs = arm64-v8a
 android.allow_backup = True
-android.build_tools_version = 34.0.0
 
 log_level = 2
 warn_on_root = 1
