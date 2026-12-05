@@ -17,15 +17,21 @@ from kivy.graphics import (Color, Rectangle, PushMatrix, PopMatrix, Rotate,
                            Translate)
 
 
+
+
 FONT_REGULAR = 'fonts/Montserrat-Regular.ttf'
 FONT_BOLD = 'fonts/Montserrat-Bold.ttf'
 
+
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
+
 
 try:
     from fpdf import FPDF
 except Exception:
     FPDF = None
+
+
 
 
 ANDROID = False
@@ -53,9 +59,13 @@ try:
     PythonActivity = autoclass('org.kivy.android.PythonActivity')
 
 
+
+
     class AccelListener(PythonJavaClass):
         """Слушатель акселерометра: пишет наклон в приложение."""
         __javainterfaces__ = ['android/hardware/SensorEventListener']
+
+
 
 
         def __init__(self, app):
@@ -65,9 +75,13 @@ try:
             self.app.ay = 0.0
 
 
+
+
         @java_method('(Landroid/hardware/Sensor;I)V')
         def onAccuracyChanged(self, sensor, accuracy):
             pass
+
+
 
 
         @java_method('(Landroid/hardware/SensorEvent;)V')
@@ -82,12 +96,16 @@ except Exception:
     ANDROID = False
 
 
+
+
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
-APP_VERSION = '1.12'
+APP_VERSION = '1.12.1'
 LONG_TAP_SEC = 0.8
 DEFAULT_TAG = 'Без темы'
+
+
 
 
 TAG_COLORS = [
@@ -102,12 +120,20 @@ TAG_COLORS = [
 
 
 
+
+
+
+
 def tag_color(tag):
     try:
         idx = sum(ord(c) for c in str(tag)) % len(TAG_COLORS)
     except Exception:
         idx = 0
     return TAG_COLORS[idx]
+
+
+
+
 
 
 
@@ -123,10 +149,16 @@ def all_tags(notes):
 
 
 
+
+
+
+
 def with_bg(widget, rgba):
     with widget.canvas.before:
         widget._bg = Color(*rgba)
         widget._bg_rect = Rectangle(pos=widget.pos, size=widget.size)
+
+
 
 
     def _sync(instance, value):
@@ -134,8 +166,14 @@ def with_bg(widget, rgba):
         widget._bg_rect.size = widget.size
 
 
+
+
     widget.bind(pos=_sync, size=_sync)
     return widget
+
+
+
+
 
 
 
@@ -155,9 +193,15 @@ def with_translate(widget):
 
 
 
+
+
+
+
 class RaiseButton(Button):
     """Кнопка с выпуклостью. База — штатная заливка Kivy с подкраской,
     объёмные кромки рисуются поверх и защищены."""
+
+
 
 
     def __init__(self, base=(0.5, 0.5, 0.5, 1), **kwargs):
@@ -176,6 +220,8 @@ class RaiseButton(Button):
             print('RaiseButton init failed:', e)
 
 
+
+
     def set_base(self, color):
         self.base_color = tuple(color)
         try:
@@ -183,6 +229,8 @@ class RaiseButton(Button):
             self._redraw()
         except Exception as e:
             print('RaiseButton set_base failed:', e)
+
+
 
 
     def _redraw(self, *args):
@@ -217,6 +265,10 @@ class RaiseButton(Button):
 
 
 
+
+
+
+
 class WatermarkLabel(Label):
     def __init__(self, angle=-30, **kwargs):
         super(WatermarkLabel, self).__init__(**kwargs)
@@ -229,6 +281,8 @@ class WatermarkLabel(Label):
         self.bind(pos=self._sync_rot, size=self._sync_rot)
 
 
+
+
     def _sync_rot(self, *args):
         self._rot.origin = self.center
         self._rot.axis = (0, 0, 1)
@@ -237,10 +291,16 @@ class WatermarkLabel(Label):
 
 
 
+
+
+
+
 class LongTapArea(BoxLayout):
     """Контейнер, который срабатывает при удержании пальца LONG_TAP_SEC секунд.
     Перемещение пальца (скролл списка) и отпускание отменяют срабатывание.
     Событие не перехватывает — вложенные кнопки продолжают работать."""
+
+
 
 
     def __init__(self, on_long_tap, **kwargs):
@@ -255,6 +315,8 @@ class LongTapArea(BoxLayout):
             print('LongTapArea init failed:', e)
 
 
+
+
     def _on_down(self, inst, touch):
         try:
             if self._ev is None and self.collide_point(*touch.pos):
@@ -264,10 +326,14 @@ class LongTapArea(BoxLayout):
         return False
 
 
+
+
     def _on_cancel(self, *args):
         if self._ev:
             self._ev.cancel()
             self._ev = None
+
+
 
 
     def _fire(self, dt):
@@ -276,6 +342,10 @@ class LongTapArea(BoxLayout):
             self._cb()
         except Exception as e:
             print('long tap failed:', e)
+
+
+
+
 
 
 
@@ -291,6 +361,8 @@ class WrapLabel(Label):
         Clock.schedule_once(self._upd, 0)
 
 
+
+
     def _upd(self, *args):
         if not self.width or self.width <= 0:
             return
@@ -302,9 +374,17 @@ class WrapLabel(Label):
 
 
 
+
+
+
+
 def fmt_mmss(total_ms):
     total_sec = int(total_ms // 1000)
     return '{:d}:{:02d}'.format(total_sec // 60, total_sec % 60)
+
+
+
+
 
 
 
@@ -315,6 +395,8 @@ class NoteItem(BoxLayout):
         (0.6, 0.93, 0.87, 1),
         (1.0, 0.68, 0.6, 1),
     ]
+
+
 
 
     def __init__(self, note, index, on_play, on_share, on_pdf, on_delete,
@@ -330,6 +412,8 @@ class NoteItem(BoxLayout):
         with_bg(self, self.PALETTE[index % len(self.PALETTE)])
 
 
+
+
         tag = note.get('tag') or DEFAULT_TAG
         left = LongTapArea(
             on_long_tap=lambda: on_edit(self.note),
@@ -337,6 +421,8 @@ class NoteItem(BoxLayout):
             size_hint_x=0.48,
             spacing=2,
         )
+
+
 
 
         badge = with_bg(Label(
@@ -349,8 +435,12 @@ class NoteItem(BoxLayout):
         ), tag_color(tag))
 
 
+
+
         def _fit_badge(inst, *a):
             inst.width = max(40, inst.texture_size[0] + 8)
+
+
 
 
         badge.bind(texture_size=_fit_badge)
@@ -358,6 +448,8 @@ class NoteItem(BoxLayout):
         tag_row.add_widget(badge)
         tag_row.add_widget(Label(size_hint_x=1))
         left.add_widget(tag_row)
+
+
 
 
         left.add_widget(Label(
@@ -370,10 +462,14 @@ class NoteItem(BoxLayout):
         ))
 
 
+
+
         def _relayout(text_height):
             new_h = max(100, 20 + 2 + 22 + 2 + int(text_height) + 12)
             if new_h != self.height:
                 self.height = new_h
+
+
 
 
         lbl_text = WrapLabel(
@@ -387,7 +483,13 @@ class NoteItem(BoxLayout):
         self.add_widget(left)
 
 
-        right = BoxLayout(orientation='horizontal', size_hint_x=0.52, spacing=3)
+
+
+        right = BoxLayout(orientation='vertical', size_hint_x=0.52, spacing=3)
+        row1 = BoxLayout(orientation='horizontal', spacing=3)
+        row2 = BoxLayout(orientation='horizontal', spacing=3)
+        right.add_widget(row1)
+        right.add_widget(row2)
         btn_play = RaiseButton(
             text='СЛУШАТЬ',
             font_name=FONT_REGULAR,
@@ -416,11 +518,13 @@ class NoteItem(BoxLayout):
             base=(0.7, 0.15, 0.15, 1),
         )
         self.btn_delete.bind(on_release=lambda *a: self._delete_tap(on_delete))
-        right.add_widget(btn_play)
-        right.add_widget(btn_share)
-        right.add_widget(btn_pdf)
-        right.add_widget(self.btn_delete)
+        row1.add_widget(btn_play)
+        row1.add_widget(btn_share)
+        row2.add_widget(btn_pdf)
+        row2.add_widget(self.btn_delete)
         self.add_widget(right)
+
+
 
 
     def _delete_tap(self, on_delete):
@@ -434,10 +538,16 @@ class NoteItem(BoxLayout):
             on_delete(self.note)
 
 
+
+
     def _disarm(self, dt):
         self._armed = False
         self.btn_delete.text = 'УДАЛИТЬ'
         self.btn_delete.set_base((0.7, 0.15, 0.15, 1))
+
+
+
+
 
 
 
@@ -453,6 +563,10 @@ def read_stream_size(src):
                 break
             buf.append(c)
         return len(buf)
+
+
+
+
 
 
 
@@ -474,17 +588,21 @@ def build_pdf(notes):
             print('PDF fonts failed:', e)
         family = 'Mont' if fonts_ok else 'Helvetica'
 
+
         def head(txt, size):
             pdf.set_font(family, 'B', size)
             pdf.multi_cell(0, size * 0.7, txt)
+
 
         def body(txt, size):
             pdf.set_font(family, '', size)
             pdf.multi_cell(0, size * 0.65, txt)
 
+
         head('Sputnik - заметки (v' + APP_VERSION + ')', 15)
         body('Экспорт: ' + time.strftime('%d.%m.%Y %H:%M'), 10)
         body('Заметок: ' + str(len(notes)), 10)
+
 
         for i, note in enumerate(notes):
             tag = note.get('tag') or DEFAULT_TAG
@@ -500,6 +618,8 @@ def build_pdf(notes):
     except Exception as e:
         print('build_pdf failed:', e)
         return None
+
+
 
 
 def create_media_entry(data, filename, mime_type, collection, relative_path):
@@ -522,11 +642,15 @@ def create_media_entry(data, filename, mime_type, collection, relative_path):
     values.put('relative_path', relative_path)
 
 
+
+
     uri = None
     try:
         uri = resolver.insert(collection, values)
     except Exception as e:
         print('fresh insert failed:', e)
+
+
 
 
     if uri is None:
@@ -542,6 +666,8 @@ def create_media_entry(data, filename, mime_type, collection, relative_path):
         return None, '', -1, base
 
 
+
+
     try:
         out_stream = resolver.openOutputStream(uri)
         out_stream.write(data)
@@ -550,6 +676,8 @@ def create_media_entry(data, filename, mime_type, collection, relative_path):
     except Exception as e:
         print('fresh write failed:', e)
         return None, '', -1, base
+
+
 
 
     actual_name = base
@@ -564,6 +692,8 @@ def create_media_entry(data, filename, mime_type, collection, relative_path):
         print('name check failed:', e)
 
 
+
+
     readback = -1
     try:
         src = resolver.openInputStream(uri)
@@ -573,8 +703,14 @@ def create_media_entry(data, filename, mime_type, collection, relative_path):
         print('fresh readback failed:', e)
 
 
+
+
     print('actual media name:', actual_name)
     return uri, str(uri), readback, actual_name
+
+
+
+
 
 
 
@@ -588,6 +724,8 @@ def save_to_music(temp_path):
         return result
 
 
+
+
     private_path = os.path.join(
         os.path.dirname(temp_path),
         filename.replace('.m4a', '_p.m4a'))
@@ -598,6 +736,8 @@ def save_to_music(temp_path):
     result['path'] = private_path
 
 
+
+
     try:
         with open(private_path, 'rb') as f:
             data = f.read()
@@ -605,6 +745,8 @@ def save_to_music(temp_path):
     except Exception as e:
         result['note'] = 'read private: ' + str(e)[:120]
         return result
+
+
 
 
     sdk = 0
@@ -644,6 +786,10 @@ def save_to_music(temp_path):
 
 
 
+
+
+
+
 class DictaphoneApp(App):
     def __init__(self, **kwargs):
         super(DictaphoneApp, self).__init__(**kwargs)
@@ -667,6 +813,8 @@ class DictaphoneApp(App):
         self.load_notes()
 
 
+
+
     def build(self):
         Window.clearcolor = (1, 1, 1, 1)
         root = FloatLayout()
@@ -674,9 +822,13 @@ class DictaphoneApp(App):
         content.size_hint = (1, 1)
 
 
+
+
         # сдвиг всего содержимого за наклоном телефона
         with_translate(content)
         self.content_trans = getattr(content, '_trans', None)
+
+
 
 
         wm_center = with_translate(WatermarkLabel(
@@ -689,6 +841,8 @@ class DictaphoneApp(App):
         self.wm_trans = getattr(wm_center, '_trans', None)
 
 
+
+
         wm_corner = WatermarkLabel(
             text='SPUTNIK • v' + APP_VERSION,
             font_name=FONT_REGULAR,
@@ -699,13 +853,19 @@ class DictaphoneApp(App):
         )
 
 
+
+
         def _sync_corner(inst, w):
             inst.text_size = (w, inst.height)
+
+
 
 
         wm_corner.bind(width=_sync_corner)
         wm_corner.pos_hint = {'x': 0.02, 'y': 0.005}
         root.add_widget(wm_corner)
+
+
 
 
         header = with_bg(Label(
@@ -717,6 +877,8 @@ class DictaphoneApp(App):
             height=52,
         ), (0.05, 0.4, 0.75, 1))
         content.add_widget(header)
+
+
 
 
         self.lbl_status = Label(
@@ -731,16 +893,24 @@ class DictaphoneApp(App):
         )
 
 
+
+
         def _sync_status(inst, w):
             inst.text_size = (w, inst.height)
+
+
 
 
         self.lbl_status.bind(width=_sync_status)
         content.add_widget(self.lbl_status)
 
 
+
+
         if not ANDROID and ANDROID_ERR:
             self.show_status('Сборка без Android-модулей: ' + ANDROID_ERR)
+
+
 
 
         btn_row = BoxLayout(
@@ -779,6 +949,8 @@ class DictaphoneApp(App):
         content.add_widget(btn_row)
 
 
+
+
         content.add_widget(Label(
             text='Записи: Music/Sputnik (общедоступная папка)',
             font_name=FONT_REGULAR,
@@ -789,6 +961,8 @@ class DictaphoneApp(App):
         ))
 
 
+
+
         self.txt_note = TextInput(
             hint_text='Текст заметки (можно оставить пустым)',
             font_name=FONT_REGULAR,
@@ -797,6 +971,8 @@ class DictaphoneApp(App):
             height=70,
         )
         content.add_widget(self.txt_note)
+
+
 
 
         self.txt_search = TextInput(
@@ -810,11 +986,15 @@ class DictaphoneApp(App):
         content.add_widget(self.txt_search)
 
 
+
+
         self.filter_scroll = ScrollView(do_scroll_y=False, size_hint_y=None, height=46)
         self.filter_row = BoxLayout(orientation='horizontal', size_hint=(None, 1), spacing=6)
         self.filter_row.bind(minimum_width=self.filter_row.setter('width'))
         self.filter_scroll.add_widget(self.filter_row)
         content.add_widget(self.filter_scroll)
+
+
 
 
         self.list_container = BoxLayout(orientation='vertical', size_hint_y=None, spacing=6)
@@ -824,11 +1004,17 @@ class DictaphoneApp(App):
         content.add_widget(scroll)
 
 
+
+
         self.refresh_filter_ui()
         self.refresh_notes_ui()
 
 
+
+
         root.add_widget(content)
+
+
 
 
         if ANDROID:
@@ -843,7 +1029,11 @@ class DictaphoneApp(App):
             self.start_parallax()
 
 
+
+
         return root
+
+
 
 
     def refresh_filter_ui(self):
@@ -852,12 +1042,18 @@ class DictaphoneApp(App):
         self._tag_buttons = []
 
 
+
+
         tags = all_tags(self.notes)
         if self.current_tag not in (['Все'] + tags):
             self.current_tag = 'Все'
 
 
+
+
         names = ['Все'] + sorted(tags)
+
+
 
 
         def make_btn(name):
@@ -866,10 +1062,12 @@ class DictaphoneApp(App):
                 text=name,
                 font_name=FONT_REGULAR,
                 font_size='11sp',
-                base=(0.1, 0.35, 0.65, 1) if selected else (0.5, 0.5, 0.55, 1),
+                base=(0.1, 0.35, 0.65, 1) if selected else (0.74, 0.76, 0.79, 1),
                 size_hint=(None, 1),
                 width=max(100, 20 + len(name) * 12),
             )
+
+
 
 
             def on_tap(*a):
@@ -878,13 +1076,19 @@ class DictaphoneApp(App):
                 self.refresh_notes_ui(search=self.txt_search.text.strip().lower())
 
 
+
+
             btn.bind(on_release=on_tap)
             self._tag_buttons.append(btn)
             self.filter_row.add_widget(btn)
 
 
+
+
         for name in names:
             make_btn(name)
+
+
 
 
     def start_parallax(self):
@@ -910,6 +1114,8 @@ class DictaphoneApp(App):
             print('accel init failed:', e)
 
 
+
+
     def tick_parallax(self, dt):
         try:
             tx = max(-1.0, min(1.0, self.ax / 9.8))
@@ -927,11 +1133,15 @@ class DictaphoneApp(App):
             pass
 
 
+
+
     def share_uri(self, uri_obj, mime_type, title):
         """Отправляет один uri через системное меню. Возвращает True/False."""
         resolver = PythonActivity.mActivity.getContentResolver()
         errors = []
         attached = []
+
+
 
 
         intent = IntentCls()
@@ -940,11 +1150,15 @@ class DictaphoneApp(App):
         intent.addFlags(1)
 
 
+
+
         try:
             base_title = title.rsplit('.', 1)[0] if '.' in title else title
             intent.putExtra(IntentCls.EXTRA_TITLE, StringCls(base_title))
         except Exception as e:
             print('title extra failed:', e)
+
+
 
 
         try:
@@ -958,6 +1172,8 @@ class DictaphoneApp(App):
             errors.append('ClipData: ' + str(e)[:90])
 
 
+
+
         try:
             arr = ArrayListCls()
             arr.add(cast('android.os.Parcelable', uri_obj))
@@ -965,6 +1181,8 @@ class DictaphoneApp(App):
             attached.append('ArrayList')
         except Exception as e:
             errors.append('ArrayList: ' + str(e)[:90])
+
+
 
 
         try:
@@ -975,13 +1193,19 @@ class DictaphoneApp(App):
             errors.append('putExtra: ' + str(e)[:90])
 
 
+
+
         if not attached:
             print('share errors:', errors)
             self.show_status('Ошибка отправки: ' + '; '.join(errors)[:300])
             return False
 
 
+
+
         launched = False
+
+
 
 
         try:
@@ -993,6 +1217,8 @@ class DictaphoneApp(App):
             chooser = None
 
 
+
+
         for send_intent in ([chooser, intent] if chooser else [intent]):
             try:
                 PythonActivity.mActivity.startActivity(send_intent)
@@ -1002,8 +1228,12 @@ class DictaphoneApp(App):
                 errors.append('start: ' + str(e)[:90])
 
 
+
+
         if launched:
             return True
+
+
 
 
         print('share errors:', errors)
@@ -1019,6 +1249,8 @@ class DictaphoneApp(App):
         return False
 
 
+
+
     def edit_note(self, note):
         """Открывает окно редактирования текста и метки заметки."""
         current = note.get('text') or ''
@@ -1026,6 +1258,8 @@ class DictaphoneApp(App):
             current = ''
         current_tag = note.get('tag') or DEFAULT_TAG
         selected_tag = [current_tag]
+
+
 
 
         content = BoxLayout(orientation='vertical', spacing=8, padding=8)
@@ -1039,6 +1273,8 @@ class DictaphoneApp(App):
         content.add_widget(ti)
 
 
+
+
         content.add_widget(Label(
             text='Метка записи:',
             font_name=FONT_REGULAR,
@@ -1049,13 +1285,19 @@ class DictaphoneApp(App):
         ))
 
 
+
+
         tag_scroll = ScrollView(do_scroll_y=False, size_hint_y=None, height=44)
         tag_row = BoxLayout(orientation='horizontal', size_hint=(None, 1), spacing=6)
         tag_row.bind(minimum_width=tag_row.setter('width'))
         tag_scroll.add_widget(tag_row)
 
 
+
+
         tag_btns = []
+
+
 
 
         def restyle():
@@ -1064,6 +1306,8 @@ class DictaphoneApp(App):
                     btn.set_base((0.1, 0.35, 0.65, 1))
                 else:
                     btn.set_base((0.5, 0.5, 0.55, 1))
+
+
 
 
         def make_tag_btn(name):
@@ -1077,14 +1321,20 @@ class DictaphoneApp(App):
             )
 
 
+
+
             def on_tap(*a):
                 selected_tag[0] = name
                 restyle()
 
 
+
+
             btn.bind(on_release=on_tap)
             tag_btns.append((name, btn))
             tag_row.add_widget(btn)
+
+
 
 
         make_tag_btn(DEFAULT_TAG)
@@ -1095,6 +1345,8 @@ class DictaphoneApp(App):
         content.add_widget(tag_scroll)
 
 
+
+
         ti_new_tag = TextInput(
             hint_text='Новая метка (необязательно, перекрывает выбор)',
             font_name=FONT_REGULAR,
@@ -1103,6 +1355,8 @@ class DictaphoneApp(App):
             height=44,
         )
         content.add_widget(ti_new_tag)
+
+
 
 
         btns = BoxLayout(orientation='horizontal', size_hint_y=None, height=52, spacing=8)
@@ -1129,6 +1383,8 @@ class DictaphoneApp(App):
         )
 
 
+
+
         def do_save(*a):
             new_tag = ti_new_tag.text.strip()
             if new_tag:
@@ -1144,15 +1400,21 @@ class DictaphoneApp(App):
             self.show_status('Заметка изменена')
 
 
+
+
         def do_cancel(*a):
             popup.dismiss()
             self.show_status('Редактирование отменено')
+
+
 
 
         btn_save.bind(on_release=do_save)
         btn_cancel.bind(on_release=do_cancel)
         popup.open()
         self.show_status('Редактирование: текст и метка, затем СОХРАНИТЬ')
+
+
 
 
     def stop_play(self):
@@ -1167,6 +1429,8 @@ class DictaphoneApp(App):
             except Exception as e:
                 print('player release failed:', e)
             self.player = None
+
+
 
 
     def tick_play(self, dt):
@@ -1184,6 +1448,8 @@ class DictaphoneApp(App):
         except Exception:
             self.stop_play()
             self.show_status('Конец воспроизведения')
+
+
 
 
     def delete_note(self, note):
@@ -1208,10 +1474,14 @@ class DictaphoneApp(App):
         self.show_status('Заметка удалена')
 
 
+
+
     def stop_timer(self):
         if self.timer_event:
             self.timer_event.cancel()
             self.timer_event = None
+
+
 
 
     def tick_timer(self, dt):
@@ -1219,11 +1489,15 @@ class DictaphoneApp(App):
         self.lbl_status.text = 'Идёт запись: {:02d}:{:02d}'.format(elapsed // 60, elapsed % 60)
 
 
+
+
     def toggle_recording(self, *args):
         if self.is_recording:
             self.stop_recording()
         else:
             self.start_recording()
+
+
 
 
     def start_recording(self):
@@ -1262,6 +1536,8 @@ class DictaphoneApp(App):
             self.show_status('Ошибка записи: ' + str(e))
 
 
+
+
     def stop_recording(self):
         try:
             if self.recorder:
@@ -1280,6 +1556,8 @@ class DictaphoneApp(App):
             self.btn_record.text = 'НАЧАТЬ ЗАПИСЬ'
             self.btn_record.set_base((0.85, 0.2, 0.2, 1))
             self.show_status('Ошибка остановки: ' + str(e))
+
+
 
 
     def publish_record(self):
@@ -1317,6 +1595,8 @@ class DictaphoneApp(App):
                     result.get('readback', -1)))
 
 
+
+
     def export_note_pdf(self, note):
         """PDF одной заметки."""
         data = build_pdf([note])
@@ -1325,6 +1605,7 @@ class DictaphoneApp(App):
             return
         filename = 'note_' + time.strftime('%Y%m%d_%H%M%S') + '.pdf'
         self._save_pdf(data, filename, 1)
+
 
     def export_notes_pdf(self, *args):
         """PDF всех заметок."""
@@ -1337,6 +1618,7 @@ class DictaphoneApp(App):
             return
         filename = 'notes_' + time.strftime('%Y%m%d_%H%M%S') + '.pdf'
         self._save_pdf(data, filename, len(self.notes))
+
 
     def _save_pdf(self, data, filename, count):
         if not ANDROID:
@@ -1382,6 +1664,7 @@ class DictaphoneApp(App):
         except Exception as e:
             self.show_status('PDF не удался: ' + str(e)[:120])
 
+
     def export_notes(self, *args):
         if not self.notes:
             self.show_status('Экспорт: заметок нет — экспортировать нечего')
@@ -1404,6 +1687,8 @@ class DictaphoneApp(App):
         filename = 'notes_' + time.strftime('%Y%m%d_%H%M%S') + '.txt'
 
 
+
+
         if not ANDROID:
             try:
                 path = os.path.join(self.user_data_dir, filename)
@@ -1413,6 +1698,8 @@ class DictaphoneApp(App):
             except Exception as e:
                 self.show_status('Экспорт не удался: ' + str(e)[:100])
             return
+
+
 
 
         sdk = 0
@@ -1450,6 +1737,8 @@ class DictaphoneApp(App):
             self.show_status('Экспорт не удался: ' + str(e)[:120])
 
 
+
+
     def play_note(self, note):
         if not ANDROID:
             self.show_status('Воспроизведение доступно на Android')
@@ -1459,7 +1748,11 @@ class DictaphoneApp(App):
         errors = []
 
 
+
+
         self.stop_play()
+
+
 
 
         def start_with(p):
@@ -1469,6 +1762,8 @@ class DictaphoneApp(App):
             self.play_event = Clock.schedule_interval(self.tick_play, 0.5)
             self.tick_play(0)
             return True
+
+
 
 
         def try_path():
@@ -1483,6 +1778,8 @@ class DictaphoneApp(App):
                 return None
 
 
+
+
         def try_pfd():
             if not uri_str or uri_str == 'None':
                 return None
@@ -1495,6 +1792,8 @@ class DictaphoneApp(App):
             except Exception as e:
                 errors.append('pfd: ' + str(e)[:60])
                 return None
+
+
 
 
         def try_copy():
@@ -1514,10 +1813,14 @@ class DictaphoneApp(App):
                 return None
 
 
+
+
         started = try_path() or try_pfd() or try_copy()
         if not started:
             self.show_status('Ошибка воспроизведения: ' + (errors[0] if errors else 'нет файла'))
             print('play errors:', errors)
+
+
 
 
     def share_note(self, note):
@@ -1530,9 +1833,13 @@ class DictaphoneApp(App):
         filename = note.get('filename') or 'Sputnik запись'
 
 
+
+
         if not private_path or not os.path.exists(private_path):
             self.show_status('Частная копия записи не найдена')
             return
+
+
 
 
         try:
@@ -1542,6 +1849,8 @@ class DictaphoneApp(App):
             self.show_status('Частная копия не читается: ' + str(e)[:100])
             return
         private_size = len(data)
+
+
 
 
         uri_obj = None
@@ -1556,6 +1865,8 @@ class DictaphoneApp(App):
                 print('old uri dead:', e)
                 uri_obj = None
                 uri_size = -1
+
+
 
 
         fresh_msg = ''
@@ -1582,10 +1893,14 @@ class DictaphoneApp(App):
                 return
 
 
+
+
         launched = self.share_uri(uri_obj, 'audio/mp4', filename)
         if launched:
             self.show_status('Отправка [mp4]: файл {} б, uri {} б{}'.format(
                 private_size, uri_size, fresh_msg))
+
+
 
 
     def load_notes(self):
@@ -1604,6 +1919,8 @@ class DictaphoneApp(App):
             print('load_notes error:', e)
 
 
+
+
     def save_notes(self):
         try:
             if not os.path.isdir(self.user_data_dir):
@@ -1615,8 +1932,12 @@ class DictaphoneApp(App):
             print('save_notes error:', e)
 
 
+
+
     def on_search(self, instance, value):
         self.refresh_notes_ui(search=value.strip().lower())
+
+
 
 
     def refresh_notes_ui(self, search=''):
@@ -1648,9 +1969,15 @@ class DictaphoneApp(App):
             )
 
 
+
+
     def show_status(self, text):
         self.lbl_status.text = text
         print('[STATUS]', text)
+
+
+
+
 
 
 
