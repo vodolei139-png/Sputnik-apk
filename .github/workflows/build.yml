@@ -27,7 +27,7 @@ jobs:
       - name: Seed SDK components
         run: |
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          yes | sdkmanager "platform-tools" "platforms;android-31" "build-tools;34.0.0" > /dev/null 2>&1 || true
+          yes | sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /dev/null 2>&1 || true
           SDKDIR="$HOME/.buildozer/android/platform/android-sdk"
           mkdir -p "$SDKDIR/tools/bin" "$SDKDIR/cmdline-tools"
           [ -e "$SDKDIR/cmdline-tools/latest" ] || ln -sfn "$ANDROID_HOME/cmdline-tools/latest" "$SDKDIR/cmdline-tools/latest"
