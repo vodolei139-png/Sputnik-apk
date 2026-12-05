@@ -20,11 +20,11 @@ FONT_BOLD = 'fonts/Montserrat-Bold.ttf'
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
 
 FPDF = None
-PDF_IMPORT_ERR = ''
+FPDF_ERR = ''
 try:
     from fpdf import FPDF
 except Exception as e:
-    PDF_IMPORT_ERR = type(e).__name__ + ': ' + str(e)[:120]
+    FPDF_ERR = str(e)
 
 ANDROID = False
 ANDROID_ERR = ''
@@ -358,6 +358,15 @@ class NoteItem(BoxLayout):
         self._armed = False
         self.btn_delete.text = 'УДАЛИТЬ'
         self.btn_delete.set_base((0.7, 0.15, 0.15, 1))
+def fpdf_status():
+    if FPDF is not None:
+        return ''
+    msg = 'PDF недоступен: fpdf2 не загрузился'
+    if FPDF_ERR:
+        msg += ' — ' + FPDF_ERR[:160]
+    return msg
+
+
 def read_stream_size(src):
     try:
         return len(bytes(src.readAllBytes()))
@@ -1069,8 +1078,7 @@ class DictaphoneApp(App):
         """PDF одной заметки."""
         data = build_pdf([note])
         if data is None:
-            self.show_status('PDF недоступен: fpdf2 не загрузился'
-                             + (' — ' + PDF_IMPORT_ERR if PDF_IMPORT_ERR else ''))
+            self.show_status(fpdf_status())
             return
         filename = 'note_' + time.strftime('%Y%m%d_%H%M%S') + '.pdf'
         self._save_pdf(data, filename, 1)
@@ -1081,8 +1089,7 @@ class DictaphoneApp(App):
             return
         data = build_pdf(self.notes)
         if data is None:
-            self.show_status('PDF недоступен: fpdf2 не загрузился'
-                             + (' — ' + PDF_IMPORT_ERR if PDF_IMPORT_ERR else ''))
+            self.show_status(fpdf_status())
             return
         filename = 'notes_' + time.strftime('%Y%m%d_%H%M%S') + '.pdf'
         self._save_pdf(data, filename, len(self.notes))
