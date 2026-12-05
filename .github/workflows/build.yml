@@ -9,24 +9,19 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Python
+      - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential ccache git zip unzip openjdk-17-jdk autoconf libtool pkg-config zlib1g-dev libffi-dev libssl-dev cmake
-
-      - name: Install buildozer and cython
+      - name: Install buildozer
         run: |
           echo 'pip<26' > /home/runner/pip_cap.txt
           export PIP_CONSTRAINT=/home/runner/pip_cap.txt
-          pip install --upgrade pip
+          pip install --upgrade pip wheel setuptools
           pip install buildozer cython
 
       - name: Seed SDK components
@@ -34,17 +29,34 @@ jobs:
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
           yes | sdkmanager "platform-tools" "platforms;android-31" "build-tools;34.0.0" > /dev/null 2>&1 || true
           SDKDIR="$HOME/.buildozer/android/platform/android-sdk"
-          mkdir -p "$SDKDIR"
+          mkdir -p "$SDKDIR/tools/bin" "$SDKDIR/cmdline-tools"
+          [ -e "$SDKDIR/cmdline-tools/latest" ] || ln -sfn "$ANDROID_HOME/cmdline-tools/latest" "$SDKDIR/cmdline-tools/latest"
+          cat > "$SDKDIR/tools/bin/sdkmanager" <<'WRAP'
+          #!/usr/bin/env bash
+          args=()
+          for a in "$@"; do
+            case "$a" in
+              --sdk_root=*) ;;
+              'build-tools;'*rc*) args+=("build-tools;34.0.0") ;;
+              *) args+=("$a") ;;
+            esac
+          done
+          exec "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "${args[@]}"
+          WRAP
+          chmod +x "$SDKDIR/tools/bin/sdkmanager"
           for c in build-tools platforms platform-tools licenses; do
             [ -e "$SDKDIR/$c" ] || ln -sfn "$ANDROID_HOME/$c" "$SDKDIR/$c"
           done
+          echo "--- build-tools installed:"
           ls "$SDKDIR/build-tools"
+          echo "--- sdkmanager check:"
+          "$SDKDIR/tools/bin/sdkmanager" --version
 
       - name: Build APK
-        env:
-          PIP_CONSTRAINT: /home/runner/pip_cap.txt
-          JAVA_HOME: /usr/lib/jvm/temurin-17-jdk-amd64
         run: |
+          echo 'pip<26' > /home/runner/pip_cap.txt
+          export PIP_CONSTRAINT=/home/runner/pip_cap.txt
+          export JAVA_HOME=/usr/lib/jvm/temurin-17-jdk-amd64
           set +e
           yes | buildozer android debug > build_log.txt 2>&1
           tail -n 200 build_log.txt
@@ -62,10 +74,9 @@ jobs:
           path: bin/*.apk
           if-no-files-found: error
 
-      - name: Release APK
+      - name: Create release
         uses: softprops/action-gh-release@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        if: success()
         with:
           tag_name: build-${{ github.run_number }}
           name: Sputnik build ${{ github.run_number }}
