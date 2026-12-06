@@ -77,6 +77,39 @@ def _so_machine(path):
     except Exception:
         return None
 
+    removed, kept = 0, 0
+    try:
+        import site
+        roots = [p for p in site.getsitepackages() if os.path.isdir(p)]
+    except Exception:
+        roots = []
+    try:
+        roots.append(os.path.dirname(os.path.abspath(__file__)))
+    except Exception:
+        pass
+    seen = set()
+    for root in roots:
+        if root in seen:
+            continue
+        seen.add(root)
+        for dirpath, dirs, files in os.walk(root):
+            for fn in files:
+                if not fn.endswith('.so'):
+                    continue
+                path = os.path.join(dirpath, fn)
+                try:
+                    with open(path, 'rb') as fh:
+                        head = fh.read(20)
+                    if len(head) >= 20 and head[:4] == b'\x7fELF':
+                        machine = head[18] + (head[19] << 8)
+                        if machine == 183:  # EM_AARCH64 — свой, оставляем
+                            kept += 1
+                            continue
+                    os.remove(path)
+                    removed += 1
+                except Exception:
+                    pass
+    return removed, kept
 
 def _quarantine_bad_sos():
     """Убирает .so-библиотеки чужой архитектуры (например, arm32 на arm64):
@@ -134,6 +167,7 @@ def _quarantine_bad_sos():
                     except Exception:
                         pass
     if removed:
+        boot_log('[BOOT] so-quarantine removed=%d kept=%d' % (removed, kept))
         crash_write('BOOT', 'quarantined {} wrong-ABI .so files'.format(removed))
 
 
