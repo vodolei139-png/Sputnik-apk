@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
 import os
-import sys
 import json
 import time
-import traceback
+import sys
  
 from kivy.app import App
 from kivy.clock import Clock
@@ -18,52 +17,124 @@ from kivy.core.window import Window
 from kivy.graphics import (Color, Rectangle, PushMatrix, PopMatrix, Rotate,Translate)
 
 
-# --- Аварийный журнал: пишем маркеры старта и любые падения ---
-CRASH_LOG = None
-
-
-def _crash_log_path():
-    global CRASH_LOG
-    if CRASH_LOG:
-        return CRASH_LOG
-    ext = os.environ.get('EXTERNAL_STORAGE') or '/storage/emulated/0'
-    for base in (os.path.join(ext, 'Download', 'Sputnik'), os.getcwd()):
-        try:
-            if not os.path.isdir(base):
-                os.makedirs(base)
-            CRASH_LOG = os.path.join(base, 'sputnik_crash.txt')
-            return CRASH_LOG
-        except Exception:
-            continue
-    CRASH_LOG = 'sputnik_crash.txt'
-    return CRASH_LOG
-
-
-def boot_log(msg):
-    try:
-        with open(_crash_log_path(), 'a', encoding='utf-8') as f:
-            f.write(time.strftime('%Y-%m-%d %H:%M:%S') + ' ' + msg + '\n')
-    except Exception:
-        pass
-
-
-def _crash_excepthook(t, v, tb):
-    try:
-        with open(_crash_log_path(), 'a', encoding='utf-8') as f:
-            f.write(time.strftime('%Y-%m-%d %H:%M:%S') + ' [CRASH] ')
-            traceback.print_exception(t, v, tb, file=f)
-    except Exception:
-        pass
-    sys.__excepthook__(t, v, tb)
-
-
-sys.excepthook = _crash_excepthook
-boot_log('[BOOT] imports kivy ok')
-
-
 FONT_REGULAR = 'fonts/Montserrat-Regular.ttf'
 FONT_BOLD = 'fonts/Montserrat-Bold.ttf'
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
+
+
+CRASH_LOG_NAME = 'sputnik_crash.txt'
+
+
+def _crash_paths():
+    paths = []
+    try:
+        paths.append(os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), CRASH_LOG_NAME))
+    except Exception:
+        pass
+    try:
+        if ANDROID:
+            env = globals().get('Environment')
+            if env is not None:
+                base = env.getExternalStoragePublicDirectory(
+                    env.DIRECTORY_DOWNLOADS).getPath()
+                paths.append(os.path.join(base, 'Sputnik', CRASH_LOG_NAME))
+    except Exception:
+        pass
+    return paths
+
+
+def crash_write(tag, text):
+    stamp = time.strftime('%Y-%m-%d %H:%M:%S')
+    for p in _crash_paths():
+        try:
+            d = os.path.dirname(p)
+            if d and not os.path.isdir(d):
+                os.makedirs(d)
+            with open(p, 'a', encoding='utf-8') as f:
+                f.write('\n{} [{}] {}\n'.format(stamp, tag, text))
+        except Exception:
+            pass
+
+
+def crash_tb(tag):
+    try:
+        import traceback
+        crash_write(tag, traceback.format_exc())
+    except Exception:
+        pass
+
+
+def _so_machine(path):
+    """EM-код ELF-файла или None, если файл не ELF."""
+    try:
+        import struct
+        with open(path, 'rb') as fh:
+            head = fh.read(20)
+        if len(head) < 20 or head[:4] != b'\x7fELF':
+            return None
+        return struct.unpack('<H', head[18:20])[0]
+    except Exception:
+        return None
+
+
+def _quarantine_bad_sos():
+    """Убирает .so-библиотеки чужой архитектуры (например, arm32 на arm64):
+    они роняют импорт целиком. Питоновские модули работают и без них."""
+    if not ANDROID:
+        return
+    mach = ''
+    try:
+        mach = (os.uname().machine or '').lower()
+    except Exception:
+        pass
+    if 'aarch64' in mach or 'armv8' in mach:
+        want = 183  # EM_AARCH64
+    elif 'armv7' in mach or 'armv6' in mach:
+        want = 40   # EM_ARM
+    else:
+        return
+    roots = []
+    try:
+        import sysconfig
+        p = sysconfig.get_paths().get('purelib')
+        if p:
+            roots.append(p)
+    except Exception:
+        pass
+    try:
+        roots.append(os.path.join(
+            os.path.dirname(os.path.dirname(os.__file__)), 'site-packages'))
+    except Exception:
+        pass
+    removed = 0
+    seen = set()
+    for root in roots:
+        if not root or root in seen or not os.path.isdir(root):
+            continue
+        seen.add(root)
+        for dirpath, dirnames, filenames in os.walk(root):
+            for fn in filenames:
+                if not fn.endswith('.so'):
+                    continue
+                p = os.path.join(dirpath, fn)
+                if p in seen:
+                    continue
+                seen.add(p)
+                em = _so_machine(p)
+                if em is None or em == want:
+                    continue
+                try:
+                    os.remove(p)
+                    removed += 1
+                except Exception:
+                    try:
+                        os.rename(p, p + '.badabi')
+                        removed += 1
+                    except Exception:
+                        pass
+    if removed:
+        crash_write('BOOT', 'quarantined {} wrong-ABI .so files'.format(removed))
 
 
 FPDF = None
@@ -71,16 +142,25 @@ FPDF_ERR = ''
 
 
 def load_fpdf():
-    """Ленивая загрузка fpdf2: импорт только при нажатии PDF, чтобы сбой
-    библиотеки (нативные зависимости Pillow и пр.) не ронял приложение."""
+    """Ленивая загрузка fpdf2: только при нажатии PDF. Ошибка импорта
+    не может уронить приложение — она попадает в строку статуса."""
     global FPDF, FPDF_ERR
     if FPDF is not None:
-        return
+        return FPDF
+    try:
+        _quarantine_bad_sos()
+    except Exception:
+        pass
     try:
         from fpdf import FPDF as _FPDF
         FPDF = _FPDF
+        FPDF_ERR = ''
     except Exception as e:
-        FPDF_ERR = str(e) or repr(e)
+        FPDF_ERR = str(e)
+    return FPDF
+
+
+crash_log_boot = crash_write('BOOT', 'imports kivy ok')
 
 
 ANDROID = False
@@ -95,6 +175,8 @@ try:
     AudioEncoder = autoclass('android.media.MediaRecorder$AudioEncoder')
     ContentValues = autoclass('android.content.ContentValues')
     MediaStoreAudio = autoclass('android.provider.MediaStore$Audio$Media')
+    BuildVersion = autoclass('android.os.Build$VERSION')
+    Environment = autoclass('android.os.Environment')
     MediaStoreDownloads = autoclass('android.provider.MediaStore$Downloads')
     MediaPlayer = autoclass('android.media.MediaPlayer')
     IntentCls = autoclass('android.content.Intent')
@@ -104,8 +186,6 @@ try:
     UriCls = autoclass('android.net.Uri')
     FileCls = autoclass('java.io.File')
     PythonActivity = autoclass('org.kivy.android.PythonActivity')
-    BuildVersion = autoclass('android.os.Build$VERSION')
-    Environment = autoclass('android.os.Environment')
 
 
     class AccelListener(PythonJavaClass):
@@ -133,12 +213,10 @@ try:
                 self.app.ay = float(values[1])
             except Exception:
                 pass
-except Exception as _android_e:
+except Exception as e:
     ANDROID = False
-    ANDROID_ERR = repr(_android_e)
-
-boot_log('[BOOT] android block done, ANDROID=' + str(ANDROID)
-         + ((' ERR=' + ANDROID_ERR) if ANDROID_ERR else ''))
+    ANDROID_ERR = str(e)
+crash_write('BOOT', 'android block done, ANDROID={}'.format(ANDROID))
 
 
 RECORD_DIR = 'Music/Sputnik'
@@ -180,7 +258,7 @@ def with_bg(widget, rgba):
         widget._bg_rect = Rectangle(pos=widget.pos, size=widget.size)
 
 
-    def _sync(instance, *args):
+    def _sync(instance, value):
         widget._bg_rect.pos = widget.pos
         widget._bg_rect.size = widget.size
     widget.bind(pos=_sync, size=_sync)
@@ -435,7 +513,6 @@ class NoteItem(BoxLayout):
         self.btn_delete.text = 'УДАЛИТЬ'
         self.btn_delete.set_base((0.7, 0.15, 0.15, 1))
 def fpdf_status():
-    load_fpdf()
     if FPDF is not None:
         return ''
     msg = 'PDF недоступен: fpdf2 не загрузился'
@@ -459,8 +536,7 @@ def read_stream_size(src):
         return len(buf)
 def build_pdf(notes):
     """Собирает PDF с заметками (fpdf2 + Montserrat). Возвращает bytes или None."""
-    load_fpdf()
-    if FPDF is None:
+    if load_fpdf() is None:
         return None
     try:
         pdf = FPDF()
@@ -1449,10 +1525,22 @@ class DictaphoneApp(App):
     def show_status(self, text):
         self.lbl_status.text = text
         print('[STATUS]', text)
-if __name__ == '__main__':
+def _crash_hook(t, v, tb):
     try:
-        boot_log('[BOOT] before App.run')
+        import traceback
+        crash_write('CRASH', ''.join(traceback.format_exception(t, v, tb)))
+    except Exception:
+        pass
+    sys.__excepthook__(t, v, tb)
+
+
+sys.excepthook = _crash_hook
+
+
+if __name__ == '__main__':
+    crash_write('BOOT', 'before App.run')
+    try:
         DictaphoneApp().run()
     except Exception:
-        boot_log('[CRASH-RUN] ' + traceback.format_exc())
+        crash_tb('CRASH-RUN')
         raise
