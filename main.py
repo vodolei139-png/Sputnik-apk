@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 import os
+import sys
 import json
 import time
+import traceback
  
 from kivy.app import App
 from kivy.clock import Clock
@@ -15,37 +17,48 @@ from kivy.uix.popup import Popup
 from kivy.core.window import Window
 from kivy.graphics import (Color, Rectangle, PushMatrix, PopMatrix, Rotate,Translate)
 
-import sys
-import traceback as _traceback
+
+# --- Аварийный журнал: пишем маркеры старта и любые падения ---
+CRASH_LOG = None
 
 
-def _write_crash(kind, txt):
-    for base in (os.path.dirname(os.path.abspath(__file__)),
-                 '/storage/emulated/0/Download/Sputnik'):
+def _crash_log_path():
+    global CRASH_LOG
+    if CRASH_LOG:
+        return CRASH_LOG
+    ext = os.environ.get('EXTERNAL_STORAGE') or '/storage/emulated/0'
+    for base in (os.path.join(ext, 'Download', 'Sputnik'), os.getcwd()):
         try:
-            os.makedirs(base, exist_ok=True)
-            with open(os.path.join(base, 'sputnik_crash.txt'), 'a',
-                      encoding='utf-8') as f:
-                f.write(time.strftime('%Y-%m-%d %H:%M:%S') + ' [' + kind
-                        + '] ' + txt + '\n')
+            if not os.path.isdir(base):
+                os.makedirs(base)
+            CRASH_LOG = os.path.join(base, 'sputnik_crash.txt')
+            return CRASH_LOG
         except Exception:
-            pass
+            continue
+    CRASH_LOG = 'sputnik_crash.txt'
+    return CRASH_LOG
 
 
-def _boot(msg):
-    _write_crash('BOOT', msg)
-
-
-def _excepthook(t, v, tb):
+def boot_log(msg):
     try:
-        _write_crash('CRASH', ''.join(_traceback.format_exception(t, v, tb)))
+        with open(_crash_log_path(), 'a', encoding='utf-8') as f:
+            f.write(time.strftime('%Y-%m-%d %H:%M:%S') + ' ' + msg + '\n')
+    except Exception:
+        pass
+
+
+def _crash_excepthook(t, v, tb):
+    try:
+        with open(_crash_log_path(), 'a', encoding='utf-8') as f:
+            f.write(time.strftime('%Y-%m-%d %H:%M:%S') + ' [CRASH] ')
+            traceback.print_exception(t, v, tb, file=f)
     except Exception:
         pass
     sys.__excepthook__(t, v, tb)
 
 
-sys.excepthook = _excepthook
-_boot('imports kivy ok')
+sys.excepthook = _crash_excepthook
+boot_log('[BOOT] imports kivy ok')
 
 
 FONT_REGULAR = 'fonts/Montserrat-Regular.ttf'
@@ -55,22 +68,19 @@ FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
 
 FPDF = None
 FPDF_ERR = ''
-FPDF_TRIED = False
 
 
 def load_fpdf():
-    """Ленивая загрузка fpdf2: не импортируем его на старте приложения,
-    а только при первом нажатии PDF. Если библиотека падает на нативном
-    уровне, это больше не роняет всё приложение."""
-    global FPDF, FPDF_ERR, FPDF_TRIED
-    if not FPDF_TRIED:
-        FPDF_TRIED = True
-        try:
-            from fpdf import FPDF as _FPDF
-            FPDF = _FPDF
-        except Exception as e:
-            FPDF_ERR = str(e)
-    return FPDF
+    """Ленивая загрузка fpdf2: импорт только при нажатии PDF, чтобы сбой
+    библиотеки (нативные зависимости Pillow и пр.) не ронял приложение."""
+    global FPDF, FPDF_ERR
+    if FPDF is not None:
+        return
+    try:
+        from fpdf import FPDF as _FPDF
+        FPDF = _FPDF
+    except Exception as e:
+        FPDF_ERR = str(e) or repr(e)
 
 
 ANDROID = False
@@ -85,8 +95,6 @@ try:
     AudioEncoder = autoclass('android.media.MediaRecorder$AudioEncoder')
     ContentValues = autoclass('android.content.ContentValues')
     MediaStoreAudio = autoclass('android.provider.MediaStore$Audio$Media')
-    BuildVersion = autoclass('android.os.Build$VERSION')
-    Environment = autoclass('android.os.Environment')
     MediaStoreDownloads = autoclass('android.provider.MediaStore$Downloads')
     MediaPlayer = autoclass('android.media.MediaPlayer')
     IntentCls = autoclass('android.content.Intent')
@@ -96,6 +104,8 @@ try:
     UriCls = autoclass('android.net.Uri')
     FileCls = autoclass('java.io.File')
     PythonActivity = autoclass('org.kivy.android.PythonActivity')
+    BuildVersion = autoclass('android.os.Build$VERSION')
+    Environment = autoclass('android.os.Environment')
 
 
     class AccelListener(PythonJavaClass):
@@ -123,9 +133,13 @@ try:
                 self.app.ay = float(values[1])
             except Exception:
                 pass
-except Exception:
+except Exception as _android_e:
     ANDROID = False
-_boot('android block done, ANDROID=' + str(ANDROID))
+    ANDROID_ERR = repr(_android_e)
+
+boot_log('[BOOT] android block done, ANDROID=' + str(ANDROID)
+         + ((' ERR=' + ANDROID_ERR) if ANDROID_ERR else ''))
+
 
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
@@ -166,7 +180,7 @@ def with_bg(widget, rgba):
         widget._bg_rect = Rectangle(pos=widget.pos, size=widget.size)
 
 
-    def _sync(instance, value):
+    def _sync(instance, *args):
         widget._bg_rect.pos = widget.pos
         widget._bg_rect.size = widget.size
     widget.bind(pos=_sync, size=_sync)
@@ -212,7 +226,7 @@ class RaiseButton(Button):
             self._redraw()
         except Exception as e:
             print('RaiseButton set_base failed:', e)
-    def _redraw(self, args):
+    def _redraw(self, *args):
         try:
             pressed = (self.state == 'down')
             if pressed:
@@ -421,7 +435,8 @@ class NoteItem(BoxLayout):
         self.btn_delete.text = 'УДАЛИТЬ'
         self.btn_delete.set_base((0.7, 0.15, 0.15, 1))
 def fpdf_status():
-    if load_fpdf() is not None:
+    load_fpdf()
+    if FPDF is not None:
         return ''
     msg = 'PDF недоступен: fpdf2 не загрузился'
     if FPDF_ERR:
@@ -444,7 +459,8 @@ def read_stream_size(src):
         return len(buf)
 def build_pdf(notes):
     """Собирает PDF с заметками (fpdf2 + Montserrat). Возвращает bytes или None."""
-    if load_fpdf() is None:
+    load_fpdf()
+    if FPDF is None:
         return None
     try:
         pdf = FPDF()
@@ -1434,10 +1450,9 @@ class DictaphoneApp(App):
         self.lbl_status.text = text
         print('[STATUS]', text)
 if __name__ == '__main__':
-    _boot('before App.run')
     try:
+        boot_log('[BOOT] before App.run')
         DictaphoneApp().run()
-    except BaseException:
-        import traceback as _tb2
-        _write_crash('CRASH-RUN', _tb2.format_exc())
+    except Exception:
+        boot_log('[CRASH-RUN] ' + traceback.format_exc())
         raise
