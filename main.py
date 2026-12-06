@@ -1021,7 +1021,7 @@ def decode_audio(source_path, errors):
         if track < 0:
             errors.append('аудио-дорожка не найдена')
             return None, 0, 0
-        ext.selectTrackTo(track, True)
+        extractor.selectTrack(track)
         try:
             sr = int(fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE))
         except Exception:
