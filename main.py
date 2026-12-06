@@ -15,6 +15,38 @@ from kivy.uix.popup import Popup
 from kivy.core.window import Window
 from kivy.graphics import (Color, Rectangle, PushMatrix, PopMatrix, Rotate,Translate)
 
+import sys
+import traceback as _traceback
+
+
+def _write_crash(kind, txt):
+    for base in (os.path.dirname(os.path.abspath(__file__)),
+                 '/storage/emulated/0/Download/Sputnik'):
+        try:
+            os.makedirs(base, exist_ok=True)
+            with open(os.path.join(base, 'sputnik_crash.txt'), 'a',
+                      encoding='utf-8') as f:
+                f.write(time.strftime('%Y-%m-%d %H:%M:%S') + ' [' + kind
+                        + '] ' + txt + '\n')
+        except Exception:
+            pass
+
+
+def _boot(msg):
+    _write_crash('BOOT', msg)
+
+
+def _excepthook(t, v, tb):
+    try:
+        _write_crash('CRASH', ''.join(_traceback.format_exception(t, v, tb)))
+    except Exception:
+        pass
+    sys.__excepthook__(t, v, tb)
+
+
+sys.excepthook = _excepthook
+_boot('imports kivy ok')
+
 
 FONT_REGULAR = 'fonts/Montserrat-Regular.ttf'
 FONT_BOLD = 'fonts/Montserrat-Bold.ttf'
@@ -23,10 +55,22 @@ FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
 
 FPDF = None
 FPDF_ERR = ''
-try:
-    from fpdf import FPDF
-except Exception as e:
-    FPDF_ERR = str(e)
+FPDF_TRIED = False
+
+
+def load_fpdf():
+    """Ленивая загрузка fpdf2: не импортируем его на старте приложения,
+    а только при первом нажатии PDF. Если библиотека падает на нативном
+    уровне, это больше не роняет всё приложение."""
+    global FPDF, FPDF_ERR, FPDF_TRIED
+    if not FPDF_TRIED:
+        FPDF_TRIED = True
+        try:
+            from fpdf import FPDF as _FPDF
+            FPDF = _FPDF
+        except Exception as e:
+            FPDF_ERR = str(e)
+    return FPDF
 
 
 ANDROID = False
@@ -41,9 +85,9 @@ try:
     AudioEncoder = autoclass('android.media.MediaRecorder$AudioEncoder')
     ContentValues = autoclass('android.content.ContentValues')
     MediaStoreAudio = autoclass('android.provider.MediaStore$Audio$Media')
-    MediaStoreDownloads = autoclass('android.provider.MediaStore$Downloads')
     BuildVersion = autoclass('android.os.Build$VERSION')
     Environment = autoclass('android.os.Environment')
+    MediaStoreDownloads = autoclass('android.provider.MediaStore$Downloads')
     MediaPlayer = autoclass('android.media.MediaPlayer')
     IntentCls = autoclass('android.content.Intent')
     ClipDataCls = autoclass('android.content.ClipData')
@@ -79,10 +123,9 @@ try:
                 self.app.ay = float(values[1])
             except Exception:
                 pass
-except Exception as e:
+except Exception:
     ANDROID = False
-    ANDROID_ERR = str(e)
-
+_boot('android block done, ANDROID=' + str(ANDROID))
 
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
@@ -378,7 +421,7 @@ class NoteItem(BoxLayout):
         self.btn_delete.text = 'УДАЛИТЬ'
         self.btn_delete.set_base((0.7, 0.15, 0.15, 1))
 def fpdf_status():
-    if FPDF is not None:
+    if load_fpdf() is not None:
         return ''
     msg = 'PDF недоступен: fpdf2 не загрузился'
     if FPDF_ERR:
@@ -401,7 +444,7 @@ def read_stream_size(src):
         return len(buf)
 def build_pdf(notes):
     """Собирает PDF с заметками (fpdf2 + Montserrat). Возвращает bytes или None."""
-    if FPDF is None:
+    if load_fpdf() is None:
         return None
     try:
         pdf = FPDF()
@@ -1390,91 +1433,11 @@ class DictaphoneApp(App):
     def show_status(self, text):
         self.lbl_status.text = text
         print('[STATUS]', text)
-
-# ---------- аварийный лог: пишет сбой в файл и показывает на экране ----------
-import sys
-import traceback
-
-
-def _crash_write(text):
-    """Сохраняет traceback во все доступные места. Возвращает список путей."""
-    saved = []
-    candidates = []
-    try:
-        # внутренняя память приложения — пишется всегда, без разрешений
-        candidates.append(os.path.join(os.path.expanduser('~'), 'sputnik_crash.txt'))
-    except Exception:
-        pass
-    try:
-        # общая папка — видно из файл-менеджера (если есть право записи)
-        candidates.append('/sdcard/Download/Sputnik/sputnik_crash.txt')
-    except Exception:
-        pass
-    for path in candidates:
-        try:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, 'a', encoding='utf-8') as f:
-                f.write(time.strftime('[%Y-%m-%d %H:%M:%S]\n') + text + '\n')
-            saved.append(path)
-        except Exception:
-            pass
-    return saved
-
-
-def _excepthook(t, v, tb):
-    txt = ''.join(traceback.format_exception(t, v, tb))
-    _crash_write(txt)
-    print('[CRASH]', txt)
-
-
-sys.excepthook = _excepthook
-
-
-class CrashApp(App):
-    """Резервное окно: показывает traceback, если основной интерфейс не поднялся."""
-
-    def __init__(self, text, saved_paths, **kwargs):
-        super(CrashApp, self).__init__(**kwargs)
-        self._text = text
-        self._saved = saved_paths
-
-    def build(self):
-        title = 'Ошибка запуска — сфотографируйте экран'
-        if self._saved:
-            title += ' (лог: ' + ', '.join(self._saved) + ')'
-        root = BoxLayout(orientation='vertical', padding=8, spacing=6)
-        root.add_widget(Label(
-            text=title,
-            font_size='12sp',
-            color=(1, 0.35, 0.3, 1),
-            size_hint_y=None,
-            height=36,
-        ))
-        scroll = ScrollView()
-        lbl = Label(
-            text=self._text[-2400:],
-            font_size='10sp',
-            color=(1, 1, 1, 1),
-            halign='left',
-            valign='top',
-        )
-        def _upd(inst, w):
-            inst.text_size = (w, None)
-            inst.height = max(1, inst.texture_size[1])
-        lbl.bind(width=_upd, texture_size=_upd)
-        scroll.add_widget(lbl)
-        root.add_widget(scroll)
-        return root
-
-
 if __name__ == '__main__':
+    _boot('before App.run')
     try:
         DictaphoneApp().run()
-    except Exception:
-        _txt = traceback.format_exc()
-        _saved = _crash_write(_txt)
-        print('[CRASH]', _txt)
-        try:
-            CrashApp(_txt, _saved).run()
-        except Exception as e:
-            print('crash window failed:', e)
+    except BaseException:
+        import traceback as _tb2
+        _write_crash('CRASH-RUN', _tb2.format_exc())
+        raise
