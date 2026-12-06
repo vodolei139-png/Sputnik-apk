@@ -3,7 +3,7 @@ title = MICROFON
 package.name = sputnik
 package.domain = org.vodolei
 source.dir = .
-source.include_exts = py,png,jpg,kv,atlas,ttf,am,conf,graph,phonet,rec,wav,ivf
+source.include_exts = py,png,jpg,kv,atlas,ttf,am,conf,graph,phonet,rec,wav,ivf,zip
 version.filename = %(source.dir)s/main.py
 version.regex = APP_VERSION = ['"]([^'"]*)['"]
 icon.filename = %(source.dir)s/icon.png
