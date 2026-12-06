@@ -1,9 +1,12 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 import os
 import json
 import time
 import sys
- 
+import threading
+import zipfile
+import array
+
 from kivy.app import App
 from kivy.clock import Clock
 from kivy.uix.boxlayout import BoxLayout
@@ -17,12 +20,18 @@ from kivy.core.window import Window
 from kivy.graphics import (Color, Rectangle, PushMatrix, PopMatrix, Rotate,Translate)
 
 
+
+
 FONT_REGULAR = 'fonts/Montserrat-Regular.ttf'
 FONT_BOLD = 'fonts/Montserrat-Bold.ttf'
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
 
 
+
+
 CRASH_LOG_NAME = 'sputnik_crash.txt'
+
+
 
 
 def _crash_paths():
@@ -44,6 +53,8 @@ def _crash_paths():
     return paths
 
 
+
+
 def crash_write(tag, text):
     stamp = time.strftime('%Y-%m-%d %H:%M:%S')
     for p in _crash_paths():
@@ -57,12 +68,16 @@ def crash_write(tag, text):
             pass
 
 
+
+
 def crash_tb(tag):
     try:
         import traceback
         crash_write(tag, traceback.format_exc())
     except Exception:
         pass
+
+
 
 
 def _so_machine(path):
@@ -76,6 +91,8 @@ def _so_machine(path):
         return struct.unpack('<H', head[18:20])[0]
     except Exception:
         return None
+
+
 
 
 def _quarantine_bad_sos():
@@ -137,19 +154,25 @@ def _quarantine_bad_sos():
         crash_write('BOOT', 'quarantined {} wrong-ABI .so files'.format(removed))
 
 
+
+
 # ============================================================
 # Мини-PDF на чистом Python: без fpdf2, fonttools, pillow.
 # Кириллица — через встроенный TTF-шрифт (Identity-H).
 # ============================================================
 import struct as _struct
 
+
 PAGE_W = 595.28
 PAGE_H = 841.89
 MARGIN = 40.0
 
 
+
+
 class Ttf(object):
     """Минимальный разбор TTF: cmap (fmt 4/12), hmtx, head, hhea."""
+
 
     def __init__(self, data):
         self.data = data
@@ -190,6 +213,7 @@ class Ttf(object):
             self.ok = True
         except Exception:
             self.ok = False
+
 
     def _parse_cmap(self, cmap):
         c_off = cmap[0]
@@ -245,21 +269,28 @@ class Ttf(object):
                 for c in range(s, e + 1):
                     self._cmap[c] = gi + (c - s)
 
+
     def units_per_em(self):
         return _struct.unpack(
             '>H', self.data[self._head_off + 18:self._head_off + 20])[0] or 1000
 
+
     def gid(self, ch):
         return self._cmap.get(ord(ch), 0)
+
 
     def width(self, ch, size):
         w = self._widths.get(self.gid(ch), self._default_w)
         return w * size / float(self.upem)
 
 
+
+
 def _n(v):
     s = ('%.2f' % float(v)).rstrip('0').rstrip('.')
     return s if s else '0'
+
+
 
 
 class SimplePdf(object):
@@ -271,11 +302,13 @@ class SimplePdf(object):
         self.used = {'reg': set(), 'bold': set()}
         self.y = PAGE_H - MARGIN
 
+
     def _page_break(self):
         if self.cur:
             self.pages.append(self.cur)
         self.cur = []
         self.y = PAGE_H - MARGIN
+
 
     def _wrap(self, text, font, size):
         maxw = PAGE_W - 2 * MARGIN
@@ -302,6 +335,7 @@ class SimplePdf(object):
             lines.append(line)
         return lines
 
+
     def _put(self, s, size, key):
         font = self.bold if key == 'bold' else self.reg
         if font is None:
@@ -314,11 +348,14 @@ class SimplePdf(object):
             self.cur.append((key, size, MARGIN, self.y, hexs))
             self.y -= size * 1.35
 
+
     def head(self, s, size):
         self._put(s, size, 'bold')
 
+
     def body(self, s, size):
         self._put(s, size, 'reg')
+
 
     def build(self):
         if self.reg is None:
@@ -327,10 +364,12 @@ class SimplePdf(object):
         objs = {}
         order = []
 
+
         def add(body):
             n = len(order) + 1
             order.append(body)
             return n
+
 
         content_ids = []
         for items in self.pages:
@@ -422,6 +461,8 @@ class SimplePdf(object):
         return bytes(out)
 
 
+
+
 def mini_build_pdf(notes, app_version, font_dir):
     """Собирает PDF заметок. Возвращает (bytes, note) — note для статуса."""
     import os as _os
@@ -469,7 +510,11 @@ def mini_build_pdf(notes, app_version, font_dir):
         return None, str(e)[:160]
 
 
+
+
 crash_log_boot = crash_write('BOOT', 'imports kivy ok')
+
+
 
 
 ANDROID = False
@@ -480,11 +525,13 @@ try:
     ANDROID = True
     MediaRecorder = autoclass('android.media.MediaRecorder')
     AudioSource = autoclass('android.media.MediaRecorder$AudioSource')
-    OutputFormat = autoclass('android.media.MediaRecorder$OutputFormat')
     AudioEncoder = autoclass('android.media.MediaRecorder$AudioEncoder')
+    OutputFormat = autoclass('android.media.MediaRecorder$OutputFormat')
+    BuildVersion = autoclass('android.os.Build$VERSION')
     ContentValues = autoclass('android.content.ContentValues')
     MediaStoreAudio = autoclass('android.provider.MediaStore$Audio$Media')
-    BuildVersion = autoclass('android.os.Build$VERSION')
+    MediaExtractorCls = autoclass('android.media.MediaExtractor')
+    MediaCodecCls = autoclass('android.media.MediaCodec')
     Environment = autoclass('android.os.Environment')
     MediaStoreDownloads = autoclass('android.provider.MediaStore$Downloads')
     MediaPlayer = autoclass('android.media.MediaPlayer')
@@ -497,9 +544,13 @@ try:
     PythonActivity = autoclass('org.kivy.android.PythonActivity')
 
 
+
+
     class AccelListener(PythonJavaClass):
         """Слушатель акселерометра: пишет наклон в приложение."""
         __javainterfaces__ = ['android/hardware/SensorEventListener']
+
+
 
 
         def __init__(self, app):
@@ -509,9 +560,13 @@ try:
             self.app.ay = 0.0
 
 
+
+
         @java_method('(Landroid/hardware/Sensor;I)V')
         def onAccuracyChanged(self, sensor, accuracy):
             pass
+
+
 
 
         @java_method('(Landroid/hardware/SensorEvent;)V')
@@ -528,12 +583,16 @@ except Exception as e:
 crash_write('BOOT', 'android block done, ANDROID={}'.format(ANDROID))
 
 
+
+
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
-APP_VERSION = '1.12.3'
+APP_VERSION = '1.12.4'
 LONG_TAP_SEC = 0.8
 DEFAULT_TAG = 'Без темы'
+
+
 
 
 TAG_COLORS = [
@@ -552,6 +611,8 @@ def tag_color(tag):
     return TAG_COLORS[idx]
 
 
+
+
 def all_tags(notes):
     tags = []
     for n in notes:
@@ -561,10 +622,14 @@ def all_tags(notes):
     return tags
 
 
+
+
 def with_bg(widget, rgba):
     with widget.canvas.before:
         widget._bg = Color(*rgba)
         widget._bg_rect = Rectangle(pos=widget.pos, size=widget.size)
+
+
 
 
     def _sync(instance, value):
@@ -572,6 +637,8 @@ def with_bg(widget, rgba):
         widget._bg_rect.size = widget.size
     widget.bind(pos=_sync, size=_sync)
     return widget
+
+
 
 
 def with_translate(widget):
@@ -585,6 +652,8 @@ def with_translate(widget):
     except Exception as e:
         print('with_translate failed:', e)
     return widget
+
+
 
 
 class RaiseButton(Button):
@@ -604,6 +673,8 @@ class RaiseButton(Button):
             Clock.schedule_once(self._redraw, 0)
         except Exception as e:
             print('RaiseButton init failed:', e)
+
+
 
 
     def set_base(self, color):
@@ -653,10 +724,14 @@ class WatermarkLabel(Label):
         self.bind(pos=self._sync_rot, size=self._sync_rot)
 
 
+
+
     def _sync_rot(self, *args):
         self._rot.origin = self.center
         self._rot.axis = (0, 0, 1)
         self._rot.angle = self._angle
+
+
 
 
 class LongTapArea(BoxLayout):
@@ -673,6 +748,8 @@ class LongTapArea(BoxLayout):
                       on_touch_up=self._on_cancel)
         except Exception as e:
             print('LongTapArea init failed:', e)
+
+
 
 
     def _on_down(self, inst, touch):
@@ -717,7 +794,8 @@ class NoteItem(BoxLayout):
         (0.6, 0.93, 0.87, 1),
         (1.0, 0.68, 0.6, 1),
     ]
-    def __init__(self, note, index, on_play, on_share, on_pdf, on_delete, on_edit, **kwargs):
+    def __init__(self, note, index, on_play, on_share, on_pdf, on_delete,
+                 on_edit, on_transcribe, **kwargs):
         super(NoteItem, self).__init__(**kwargs)
         self.note = note
         self._armed = False
@@ -725,7 +803,7 @@ class NoteItem(BoxLayout):
         self.spacing = 4
         self.padding = (6, 5, 6, 5)
         self.size_hint_y = None
-        self.height = 100
+        self.height = 132
         with_bg(self, self.PALETTE[index % len(self.PALETTE)])
         tag = note.get('tag') or DEFAULT_TAG
         left = LongTapArea(
@@ -758,7 +836,7 @@ class NoteItem(BoxLayout):
             height=22,
         ))
         def _relayout(text_height):
-            new_h = max(100, 20 + 2 + 22 + 2 + int(text_height) + 12)
+            new_h = max(132, 20 + 2 + 22 + 2 + int(text_height) + 42)
             if new_h != self.height:
                 self.height = new_h
         lbl_text = WrapLabel(
@@ -807,6 +885,17 @@ class NoteItem(BoxLayout):
         row1.add_widget(btn_share)
         row2.add_widget(btn_pdf)
         row2.add_widget(self.btn_delete)
+        row3 = BoxLayout(orientation='horizontal', spacing=3)
+        btn_trans = RaiseButton(
+            text='РАСШИФРОВАТЬ',
+            font_name=FONT_REGULAR,
+            font_size='9sp',
+            base=(0.55, 0.3, 0.75, 1),
+        )
+        btn_trans.bind(on_release=lambda *a: on_transcribe(self.note))
+        row3.add_widget(btn_trans)
+        row3.add_widget(Label(size_hint_x=1))
+        right.add_widget(row3)
         self.add_widget(right)
     def _delete_tap(self, on_delete):
         if not self._armed:
@@ -821,6 +910,10 @@ class NoteItem(BoxLayout):
         self._armed = False
         self.btn_delete.text = 'УДАЛИТЬ'
         self.btn_delete.set_base((0.7, 0.15, 0.15, 1))
+
+
+
+
 
 
 
@@ -843,6 +936,247 @@ def build_pdf(notes):
         return mini_build_pdf(notes, APP_VERSION, FONT_DIR)
     except Exception as e:
         return None, str(e)[:160]
+
+
+
+
+
+# ============================================================
+# Офлайн-расшифровка: vosk-android (Java-библиотека) через pyjnius.
+# Модель (vosk-model-small-ru-0.22, ~45 МБ) скачивается workflow при
+# сборке и кладётся в APK; при первом нажатии РАСШИФРОВАТЬ
+# распаковывается в приватный каталог один раз.
+# ============================================================
+MODEL_ZIP_REL = 'models/vosk-model-small-ru-0.22.zip'
+MODEL_NAME = 'vosk-model-small-ru-0.22'
+_vosk_model = None
+_vosk_classes = None
+
+
+def _vosk_cls():
+    """Ленивые классы vosk — грузятся только при первом вызове."""
+    global _vosk_classes
+    if _vosk_classes is None:
+        _vosk_classes = {
+            'Model': autoclass('com.alphacephei.vosk.Model'),
+            'Recognizer': autoclass('com.alphacephei.vosk.Recognizer'),
+        }
+    return _vosk_classes
+
+
+def ensure_model_unpacked(user_data_dir):
+    """Распаковывает модель из APK в приватный каталог (один раз).
+    Возвращает путь к папке модели или поднимает исключение."""
+    target = os.path.join(user_data_dir, MODEL_NAME)
+    if os.path.isdir(os.path.join(target, 'conf')):
+        return target
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                       MODEL_ZIP_REL)
+    if not os.path.exists(src):
+        src = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                           MODEL_NAME + '.zip')
+    if not os.path.exists(src):
+        raise Exception('модель не найдена в APK: ' + MODEL_ZIP_REL)
+    stamp = time.time()
+    with zipfile.ZipFile(src) as zf:
+        zf.extractall(user_data_dir)
+    crash_write('VOSK', 'model unpacked in {:.1f}s -> {}'.format(
+        time.time() - stamp, target))
+    if os.path.isdir(os.path.join(target, 'conf')):
+        return target
+    if os.path.isdir(os.path.join(user_data_dir, 'conf')):
+        # архив без внутренней папки — модель лежит прямо в каталоге
+        return user_data_dir
+    raise Exception('модель распакована, но папка conf не найдена')
+
+
+def decode_audio(source_path, errors):
+    """m4a/AAC -> PCM int16 через MediaExtractor + MediaCodec.
+    Возвращает (bytes, sample_rate, channels) или (None, 0, 0)."""
+    try:
+        MediaExtractor = autoclass('android.media.MediaExtractor')
+        MediaCodec = autoclass('android.media.MediaCodec')
+        MediaFormat = autoclass('android.media.MediaFormat')
+        BufferInfo = autoclass('android.media.MediaCodec$BufferInfo')
+        ByteBuffer = autoclass('java.nio.ByteBuffer')
+    except Exception as e:
+        errors.append('autoclass: ' + str(e)[:100])
+        return None, 0, 0
+    ext = None
+    codec = None
+    pcm = bytearray()
+    sr, ch = 16000, 1
+    try:
+        ext = MediaExtractor()
+        ext.setDataSource(str(source_path))
+        fmt = None
+        mime = ''
+        track = -1
+        for i in range(int(ext.getTrackCount())):
+            f = ext.getTrackFormat(i)
+            m = str(f.getString(MediaFormat.KEY_MIME))
+            if m.startswith('audio/'):
+                track, fmt, mime = i, f, m
+                break
+        if track < 0:
+            errors.append('аудио-дорожка не найдена')
+            return None, 0, 0
+        ext.selectTrackTo(track, True)
+        try:
+            sr = int(fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE))
+        except Exception:
+            sr = 16000
+        try:
+            ch = int(fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT))
+        except Exception:
+            ch = 1
+        codec = MediaCodec.createDecoderByType(mime)
+        codec.configure(fmt, None, None, 0)
+        codec.start()
+        EOS = MediaCodec.BUFFER_FLAG_END_OF_STREAM
+        FMT_CHANGED = MediaCodec.INFO_OUTPUT_FORMAT_CHANGED
+        info = BufferInfo()
+        bb = ByteBuffer.allocate(32768)
+        in_done = False
+        empty_drains = 0
+        while True:
+            if not in_done:
+                idx = codec.dequeueInputBuffer(0)
+                if idx >= 0:
+                    n = 0
+                    try:
+                        n = int(ext.readSampleData(bb, 0))
+                    except Exception:
+                        n = 0
+                    if n > 0:
+                        raw = bb.array()
+                        data = bytes(raw[:n]) if isinstance(
+                            raw, (bytes, bytearray)) else None
+                        if data is not None:
+                            ib = codec.getInputBuffer(idx)
+                            ib.clear()
+                            ib.put(data, 0, n)
+                            codec.queueInputBuffer(
+                                idx, 0, n, int(ext.getSampleTime()), 0)
+                            ext.advance()
+                        else:
+                            codec.queueInputBuffer(idx, 0, 0, 0, EOS)
+                            in_done = True
+                    else:
+                        codec.queueInputBuffer(idx, 0, 0, 0, EOS)
+                        in_done = True
+            drained = False
+            while True:
+                ob = codec.dequeueOutputBuffer(info, 10000 if in_done else 0)
+                if ob >= 0:
+                    drained = True
+                    if info.size > 0:
+                        outb = codec.getOutputBuffer(ob)
+                        if outb is not None:
+                            outb.position(info.offset)
+                            outb.limit(info.offset + info.size)
+                            chunk = bytearray(info.size)
+                            outb.get(chunk)
+                            pcm.extend(chunk)
+                    try:
+                        codec.releaseOutputBuffer(ob, False)
+                    except Exception:
+                        pass
+                    if info.flags & EOS:
+                        return bytes(pcm), sr, ch
+                elif ob == FMT_CHANGED:
+                    drained = True
+                    try:
+                        of = codec.getOutputFormat()
+                        sr = int(of.getInteger(MediaFormat.KEY_SAMPLE_RATE))
+                        ch = int(of.getInteger(MediaFormat.KEY_CHANNEL_COUNT))
+                    except Exception:
+                        pass
+                else:
+                    break
+            empty_drains = 0 if drained else empty_drains + 1
+            if in_done and empty_drains > 30:
+                break
+        return bytes(pcm), sr, ch
+    except Exception as e:
+        errors.append('decode: ' + str(e)[:120])
+        crash_tb('DECODE')
+        return None, 0, 0
+    finally:
+        try:
+            if codec is not None:
+                codec.stop()
+                codec.release()
+        except Exception:
+            pass
+        try:
+            if ext is not None:
+                ext.release()
+        except Exception:
+            pass
+
+
+def resample_to_16k_mono(pcm, sr, ch):
+    """Приводит PCM к моно 16 кГц (линейная интерполяция)."""
+    a = array.array('h')
+    if len(pcm) % 2:
+        pcm = pcm[:-1]
+    a.frombytes(bytes(pcm))
+    if ch > 1:
+        mono = [(a[i] + a[i + 1]) // 2 for i in range(0, len(a) - 1, 2)]
+    else:
+        mono = list(a)
+    if not mono:
+        return b''
+    if sr == 16000:
+        return array.array('h', mono).tobytes()
+    ratio = float(sr) / 16000.0
+    n_out = max(1, int(len(mono) / ratio))
+    out = array.array('h')
+    for j in range(n_out):
+        posf = j * ratio
+        p0 = int(posf)
+        if p0 >= len(mono):
+            p0 = len(mono) - 1
+        p1 = min(p0 + 1, len(mono) - 1)
+        frac = posf - p0
+        out.append(int(mono[p0] * (1.0 - frac) + mono[p1] * frac))
+    return out.tobytes()
+
+
+def transcribe_pcm(model_dir, pcm, errors):
+    """Прогоняет PCM 16к моно через vosk. Возвращает текст."""
+    global _vosk_model
+    cls = _vosk_cls()
+    if _vosk_model is None:
+        _vosk_model = cls['Model'](model_dir)
+    rec = cls['Recognizer'](_vosk_model, 16000.0)
+    words = []
+    CHUNK = 4800
+    try:
+        for i in range(0, len(pcm), CHUNK):
+            chunk = pcm[i:i + CHUNK]
+            if rec.acceptWaveForm(chunk, len(chunk)):
+                try:
+                    txt = json.loads(str(rec.getResult())).get('text', '')
+                    if txt:
+                        words.append(txt)
+                except Exception:
+                    pass
+        try:
+            txt = json.loads(str(rec.getFinalResult())).get('text', '')
+            if txt:
+                words.append(txt)
+        except Exception:
+            pass
+    except Exception as e:
+        errors.append('vosk: ' + str(e)[:120])
+    finally:
+        try:
+            rec.close()
+        except Exception:
+            pass
+    return ' '.join(words).strip()
 
 
 def create_media_entry(data, filename, mime_type, collection, relative_path):
@@ -981,6 +1315,7 @@ class DictaphoneApp(App):
         self._sensor_manager = None
         self.current_tag = 'Все'
         self._tag_buttons = []
+        self._trans_busy = False
         self.load_notes()
     def build(self):
         Window.clearcolor = (1, 1, 1, 1)
@@ -998,6 +1333,8 @@ class DictaphoneApp(App):
         ))
         root.add_widget(wm_center)
         self.wm_trans = getattr(wm_center, '_trans', None)
+
+
         wm_corner = WatermarkLabel(
             text='SPUTNIK • v' + APP_VERSION,
             font_name=FONT_REGULAR,
@@ -1426,6 +1763,8 @@ class DictaphoneApp(App):
             if not os.path.isdir(self.user_data_dir):
 
 
+
+
                os.makedirs(self.user_data_dir)
             self.temp_path = os.path.join(self.user_data_dir, 'rec_tmp.m4a')
             if os.path.exists(self.temp_path):
@@ -1738,6 +2077,105 @@ class DictaphoneApp(App):
         if launched:
             self.show_status('Отправка [mp4]: файл {} б, uri {} б{}'.format(
                 private_size, uri_size, fresh_msg))
+    def transcribe_note(self, note):
+        """Запускает офлайн-расшифровку аудио заметки (vosk, без интернета)."""
+        if not ANDROID:
+            self.show_status('Расшифровка доступна только на Android')
+            return
+        if getattr(self, '_trans_busy', False):
+            self.show_status('Дождитесь окончания текущей расшифровки')
+            return
+        path = self._transcribe_audio_path(note)
+        if not path:
+            self.show_status('Аудиофайл записи не найден')
+            return
+        self._trans_busy = True
+        self.show_status('Расшифровка: готовлю модель...')
+        try:
+            t = threading.Thread(
+                target=self._transcribe_worker, args=(note, path))
+            t.daemon = True
+            t.start()
+        except Exception as e:
+            self._trans_busy = False
+            self.show_status('Не запустить поток расшифровки: ' + str(e)[:100])
+
+    def _transcribe_audio_path(self, note):
+        """Путь к аудио заметки: приватный файл или копия из uri."""
+        path = note.get('path', '')
+        if path and os.path.exists(path):
+            return path
+        uri_str = note.get('uri', '')
+        if uri_str and uri_str != 'None':
+            try:
+                resolver = PythonActivity.mActivity.getContentResolver()
+                src = resolver.openInputStream(UriCls.parse(uri_str))
+                tmp = os.path.join(self.user_data_dir, 'trans_tmp.m4a')
+                try:
+                    data = bytes(src.readAllBytes())
+                except Exception:
+                    buf = bytearray()
+                    while True:
+                        c = src.read()
+                        if c == -1 or c is None:
+                            break
+                        buf.append(c)
+                    data = bytes(buf)
+                src.close()
+                with open(tmp, 'wb') as f:
+                    f.write(data)
+                return tmp
+            except Exception as e:
+                print('transcribe uri read failed:', e)
+        return None
+
+    def _transcribe_worker(self, note, path):
+        """Весь тяжёлый путь в фоновом потоке; в интерфейс — через Clock."""
+        errors = []
+        result = {'text': '', 'err': ''}
+        try:
+            self._status_async('Расшифровка: распаковываю модель...')
+            model_dir = ensure_model_unpacked(self.user_data_dir)
+            self._status_async('Расшифровка: декодирую аудио...')
+            pcm, sr, ch = decode_audio(path, errors)
+            if not pcm:
+                raise Exception(
+                    '; '.join(errors) or 'декодер не вернул данные')
+            pcm16 = resample_to_16k_mono(pcm, sr, ch)
+            if not pcm16:
+                raise Exception('декодер вернул пустой звук')
+            secs = len(pcm16) / 32000.0
+            self._status_async('Расшифровка: распознаю {} сек...'.format(
+                round(secs, 1)))
+            text = transcribe_pcm(model_dir, pcm16, errors)
+            if not text:
+                raise Exception(
+                    '; '.join(errors) or 'речь не распознана')
+            result['text'] = text
+        except Exception as e:
+            crash_tb('TRANSCRIBE')
+            result['err'] = str(e)[:150]
+        def _done(dt):
+            self._trans_busy = False
+            if result['text']:
+                note['text'] = result['text']
+                self.save_notes()
+                self.refresh_notes_ui()
+                self.show_status(
+                    'Расшифровка готова: {} симв. вписано в заметку'.format(
+                        len(result['text'])))
+            else:
+                self.show_status('Расшифровка не удалась: ' +
+                                 (result['err'] or '?'))
+        Clock.schedule_once(_done, 0)
+
+    def _status_async(self, text):
+        """Обновить статус из фонового потока безопасно."""
+        try:
+            Clock.schedule_once(lambda dt, t=text: self.show_status(t), 0)
+        except Exception:
+            self.show_status(text)
+
     def load_notes(self):
         self.notes = []
         try:
@@ -1788,7 +2226,8 @@ class DictaphoneApp(App):
         for index, note in enumerate(notes):
             self.list_container.add_widget(
                 NoteItem(note, index, self.play_note, self.share_note,
-                         self.export_note_pdf, self.delete_note, self.edit_note)
+                         self.export_note_pdf, self.delete_note, self.edit_note,
+                         self.transcribe_note)
             )
     def show_status(self, text):
         self.lbl_status.text = text
@@ -1802,7 +2241,11 @@ def _crash_hook(t, v, tb):
     sys.__excepthook__(t, v, tb)
 
 
+
+
 sys.excepthook = _crash_hook
+
+
 
 
 if __name__ == '__main__':
