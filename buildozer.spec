@@ -4,7 +4,7 @@ package.name = sputnik
 package.domain = org.vodolei
 source.dir = .
 source.include_exts = py,png,jpg,kv,txt,ttf
-version = 1.12.1
+version = 1.12.2
 icon.filename = %(source.dir)s/icon.png
 presplash.filename = %(source.dir)s/presplash.png
 
