@@ -12,7 +12,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
+      - name: Download Vosk model
+        run: |
+          mkdir -p models
+          curl -L --fail --retry 3 -o models/vosk-model-small-ru-0.22.zip https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip
+          ls -lh models/
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
