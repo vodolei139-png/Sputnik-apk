@@ -3,7 +3,7 @@ title = MICROFON
 package.name = sputnik
 package.domain = org.vodolei
 source.dir = .
-source.include_exts = py,png,jpg,kv,txt,ttf
+source.include_exts = py,png,jpg,kv,atlas,ttf,am,conf,graph,phonet,rec,wav,ivf
 version.filename = %(source.dir)s/main.py
 version.regex = APP_VERSION = ['"]([^'"]*)['"]
 icon.filename = %(source.dir)s/icon.png
@@ -15,6 +15,7 @@ requirements = python3==3.11.9,hostpython3==3.11.9,kivy,pyjnius
 orientation = portrait
 fullscreen = 0
 android.permissions = RECORD_AUDIO
+android.gradle_dependencies = com.alphacephei:vosk-android:0.3.32+
 android.api = 34
 android.minapi = 24
 android.archs = arm64-v8a
