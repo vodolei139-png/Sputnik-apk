@@ -77,39 +77,6 @@ def _so_machine(path):
     except Exception:
         return None
 
-    removed, kept = 0, 0
-    try:
-        import site
-        roots = [p for p in site.getsitepackages() if os.path.isdir(p)]
-    except Exception:
-        roots = []
-    try:
-        roots.append(os.path.dirname(os.path.abspath(__file__)))
-    except Exception:
-        pass
-    seen = set()
-    for root in roots:
-        if root in seen:
-            continue
-        seen.add(root)
-        for dirpath, dirs, files in os.walk(root):
-            for fn in files:
-                if not fn.endswith('.so'):
-                    continue
-                path = os.path.join(dirpath, fn)
-                try:
-                    with open(path, 'rb') as fh:
-                        head = fh.read(20)
-                    if len(head) >= 20 and head[:4] == b'\x7fELF':
-                        machine = head[18] + (head[19] << 8)
-                        if machine == 183:  # EM_AARCH64 — свой, оставляем
-                            kept += 1
-                            continue
-                    os.remove(path)
-                    removed += 1
-                except Exception:
-                    pass
-    return removed, kept
 
 def _quarantine_bad_sos():
     """Убирает .so-библиотеки чужой архитектуры (например, arm32 на arm64):
@@ -167,31 +134,339 @@ def _quarantine_bad_sos():
                     except Exception:
                         pass
     if removed:
-        boot_log('[BOOT] so-quarantine removed=%d kept=%d' % (removed, kept))
         crash_write('BOOT', 'quarantined {} wrong-ABI .so files'.format(removed))
 
 
-FPDF = None
-FPDF_ERR = ''
+# ============================================================
+# Мини-PDF на чистом Python: без fpdf2, fonttools, pillow.
+# Кириллица — через встроенный TTF-шрифт (Identity-H).
+# ============================================================
+import struct as _struct
+
+PAGE_W = 595.28
+PAGE_H = 841.89
+MARGIN = 40.0
 
 
-def load_fpdf():
-    """Ленивая загрузка fpdf2: только при нажатии PDF. Ошибка импорта
-    не может уронить приложение — она попадает в строку статуса."""
-    global FPDF, FPDF_ERR
-    if FPDF is not None:
-        return FPDF
+class Ttf(object):
+    """Минимальный разбор TTF: cmap (fmt 4/12), hmtx, head, hhea."""
+
+    def __init__(self, data):
+        self.data = data
+        self.ok = False
+        self._cmap = {}
+        self._widths = {}
+        self._default_w = 500
+        self.upem = 1000
+        self.asc = 800
+        self.desc = -200
+        try:
+            num = _struct.unpack('>H', data[4:6])[0]
+            tables = {}
+            for i in range(num):
+                off = 12 + i * 16
+                tag = data[off:off + 4]
+                t_off, t_len = _struct.unpack('>II', data[off + 8:off + 16])
+                tables[tag] = (t_off, t_len)
+            if not (b'cmap' in tables and b'hmtx' in tables
+                    and b'head' in tables and b'hhea' in tables):
+                return
+            self._parse_cmap(tables[b'cmap'])
+            h_off = tables[b'hhea'][0]
+            self.num_hmetrics = _struct.unpack(
+                '>H', data[h_off + 34:h_off + 36])[0] or 1
+            self.asc = int(round(_struct.unpack(
+                '>h', data[h_off + 4:h_off + 6])[0] * 1000.0 / self.upem))
+            self.desc = int(round(_struct.unpack(
+                '>h', data[h_off + 6:h_off + 8])[0] * 1000.0 / self.upem))
+            m_off = tables[b'hmtx'][0]
+            last = 0
+            for g in range(min(self.num_hmetrics, 8192)):
+                last = _struct.unpack(
+                    '>H', data[m_off + g * 4:m_off + g * 4 + 2])[0]
+                self._widths[g] = last
+            self._default_w = last or 500
+            self._head_off = tables[b'head'][0]
+            self.ok = True
+        except Exception:
+            self.ok = False
+
+    def _parse_cmap(self, cmap):
+        c_off = cmap[0]
+        n = _struct.unpack('>H', self.data[c_off + 2:c_off + 4])[0]
+        best = None
+        for i in range(n):
+            rec = c_off + 4 + i * 8
+            pid, eid, off = _struct.unpack('>HHI', self.data[rec:rec + 8])
+            sub = c_off + off
+            fmt = _struct.unpack('>H', self.data[sub:sub + 2])[0]
+            score = 2 if fmt == 12 else (1 if fmt == 4 else 0)
+            if best is None or score > best[0]:
+                best = (score, sub, fmt)
+        if not best or best[0] == 0:
+            return
+        sub, fmt = best[1], best[2]
+        if fmt == 4:
+            segx2 = _struct.unpack('>H', self.data[sub + 6:sub + 8])[0]
+            seg = segx2 // 2
+            end_off = sub + 14
+            start_off = end_off + segx2 + 2
+            delta_off = start_off + segx2
+            range_off = delta_off + segx2
+            for s in range(seg):
+                end = _struct.unpack(
+                    '>H', self.data[end_off + s * 2:end_off + s * 2 + 2])[0]
+                start = _struct.unpack(
+                    '>H', self.data[start_off + s * 2:start_off + s * 2 + 2])[0]
+                delta = _struct.unpack(
+                    '>h', self.data[delta_off + s * 2:delta_off + s * 2 + 2])[0]
+                ro = _struct.unpack(
+                    '>H', self.data[range_off + s * 2:range_off + s * 2 + 2])[0]
+                if ro == 0:
+                    for c in range(start, min(end, 0xFFFF) + 1):
+                        if c != 0xFFFF:
+                            self._cmap[c] = (c + delta) & 0xFFFF
+                else:
+                    for c in range(start, min(end, 0xFFFF) + 1):
+                        if c == 0xFFFF:
+                            continue
+                        gi_off = range_off + s * 2 + ro + (c - start) * 2
+                        gi = _struct.unpack(
+                            '>H', self.data[gi_off:gi_off + 2])[0]
+                        if gi:
+                            gi = (gi + delta) & 0xFFFF
+                        self._cmap[c] = gi
+        elif fmt == 12:
+            n_groups = _struct.unpack('>I', self.data[sub + 12:sub + 16])[0]
+            g_off = sub + 16
+            for g in range(n_groups):
+                go = g_off + g * 12
+                s, e, gi = _struct.unpack('>III', self.data[go:go + 12])
+                for c in range(s, e + 1):
+                    self._cmap[c] = gi + (c - s)
+
+    def units_per_em(self):
+        return _struct.unpack(
+            '>H', self.data[self._head_off + 18:self._head_off + 20])[0] or 1000
+
+    def gid(self, ch):
+        return self._cmap.get(ord(ch), 0)
+
+    def width(self, ch, size):
+        w = self._widths.get(self.gid(ch), self._default_w)
+        return w * size / float(self.upem)
+
+
+def _n(v):
+    s = ('%.2f' % float(v)).rstrip('0').rstrip('.')
+    return s if s else '0'
+
+
+class SimplePdf(object):
+    def __init__(self, reg, bold):
+        self.reg = reg if reg and reg.ok else None
+        self.bold = bold if bold and bold.ok else None
+        self.pages = []
+        self.cur = []
+        self.used = {'reg': set(), 'bold': set()}
+        self.y = PAGE_H - MARGIN
+
+    def _page_break(self):
+        if self.cur:
+            self.pages.append(self.cur)
+        self.cur = []
+        self.y = PAGE_H - MARGIN
+
+    def _wrap(self, text, font, size):
+        maxw = PAGE_W - 2 * MARGIN
+        lines = []
+        for para in str(text).split('\n'):
+            words = para.split(' ')
+            line = ''
+            for w in words:
+                cand = w if not line else line + ' ' + w
+                if sum(font.width(ch, size) for ch in cand) <= maxw:
+                    line = cand
+                    continue
+                if line:
+                    lines.append(line)
+                    line = ''
+                while sum(font.width(ch, size) for ch in w) > maxw:
+                    cut = 1
+                    while cut < len(w) and sum(
+                            font.width(ch, size) for ch in w[:cut + 1]) <= maxw:
+                        cut += 1
+                    lines.append(w[:cut])
+                    w = w[cut:]
+                line = w
+            lines.append(line)
+        return lines
+
+    def _put(self, s, size, key):
+        font = self.bold if key == 'bold' else self.reg
+        if font is None:
+            return
+        for ln in self._wrap(s, font, size):
+            if self.y < MARGIN + size:
+                self._page_break()
+            self.used[key].update(ln)
+            hexs = ''.join('%04X' % font.gid(ch) for ch in ln)
+            self.cur.append((key, size, MARGIN, self.y, hexs))
+            self.y -= size * 1.35
+
+    def head(self, s, size):
+        self._put(s, size, 'bold')
+
+    def body(self, s, size):
+        self._put(s, size, 'reg')
+
+    def build(self):
+        if self.reg is None:
+            return None
+        self._page_break()
+        objs = {}
+        order = []
+
+        def add(body):
+            n = len(order) + 1
+            order.append(body)
+            return n
+
+        content_ids = []
+        for items in self.pages:
+            parts = []
+            for key, size, x, y, hexs in items:
+                fnum = 2 if key == 'bold' else 1
+                parts.append('BT /F%d %s Tf %s %s Td <%s> Tj ET' % (
+                    fnum, _n(size), _n(x), _n(y), hexs))
+            stream = '\n'.join(parts)
+            content_ids.append(add(
+                '<< /Length %d >>\nstream\n%s\nendstream' % (
+                    len(stream), stream)))
+        font_ids = {}
+        for key, fnum, ttf in (('reg', 1, self.reg), ('bold', 2, self.bold)):
+            if ttf is None:
+                font_ids[key] = None
+                continue
+            glyphs = sorted(set([0]) |
+                            set(ttf.gid(c) for c in self.used[key]))
+            w_list = [ttf._widths.get(g, ttf._default_w) for g in glyphs]
+            ff = add('<< /Length %d /Length1 %d >>\nstream\n' % (
+                len(ttf.data), len(ttf.data)) + ttf.data.decode('latin-1')
+                + '\nendstream')
+            fd = add('<< /Type /FontDescriptor /FontName /SputnikFont /Flags 32 '
+                     '/FontBBox [0 %d %d %d] /ItalicAngle 0 /Ascent %d /Descent %d '
+                     '/CapHeight %d /StemV 80 /FontFile2 %d 0 R >>' % (
+                         ttf.desc, ttf.upem, ttf.asc, ttf.asc, ttf.desc,
+                         max(600, ttf.asc // 2), ff))
+            desc = add('<< /Type /Font /Subtype /CIDFontType2 /BaseFont /SputnikFont '
+                       '/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) '
+                       '/Supplement 0 >> /FontDescriptor %d 0 R /DW %d /W [0 [%s]] '
+                       '/CIDToGIDMap /Identity >>' % (
+                           fd, ttf.units_per_em(),
+                           ' '.join(str(w) for w in w_list)))
+            pairs = sorted(set([(0, 32)] +
+                               [(ttf.gid(c), ord(c)) for c in self.used[key]]))
+            chunks = []
+            for i in range(0, len(pairs), 100):
+                part = pairs[i:i + 100]
+                rows = '\n'.join('<%04X> <%04X>' % (g, u) for g, u in part)
+                chunks.append('%d beginbfchar\n%s\nendbfchar' % (
+                    len(part), rows))
+            tu_body = ('/CIDInit /ProcSet findresource begin\n12 dict begin\n'
+                       'begincmap\n/CIDSystemInfo << /Registry (Adobe) '
+                       '/Ordering (UCS) /Supplement 0 >> def\n'
+                       '/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n'
+                       '1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n'
+                       + '\n'.join(chunks) +
+                       '\nendcmap\nCMapName currentdict /CMap defineresource pop\n'
+                       'end\nend')
+            tu = add('<< /Length %d >>\nstream\n%s\nendstream' % (
+                len(tu_body), tu_body))
+            font_ids[key] = add(
+                '<< /Type /Font /Subtype /Type0 /BaseFont /SputnikFont '
+                '/Encoding /Identity-H /DescendantFonts [%d 0 R] '
+                '/ToUnicode %d 0 R >>' % (desc, tu))
+        pages_id = add('')
+        page_ids = []
+        for cid in content_ids:
+            f1 = font_ids['reg'] or 0
+            f2 = font_ids['bold'] or f1
+            pid = add('<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %s %s] '
+                      '/Resources << /Font << /F1 %d 0 R /F2 %d 0 R >> >> '
+                      '/Contents %d 0 R >>' % (
+                          pages_id, _n(PAGE_W), _n(PAGE_H), f1, f2, cid))
+            page_ids.append(pid)
+        objs[pages_id] = ('<< /Type /Pages /Kids [%s] /Count %d >>' % (
+            ' '.join('%d 0 R' % p for p in page_ids), len(page_ids)))
+        order[pages_id - 1] = objs[pages_id]
+        catalog = add('<< /Type /Catalog /Pages %d 0 R >>' % pages_id)
+        out = bytearray(b'%PDF-1.7\n%\xe2\xe3\xcf\xd3\n')
+        offsets = {}
+        for i, body in enumerate(order):
+            n = i + 1
+            offsets[n] = len(out)
+            out += b'%d 0 obj\n' % n
+            if isinstance(body, str):
+                out += body.encode('latin-1')
+            else:
+                out += body
+            out += b'\nendobj\n'
+        xref_pos = len(out)
+        out += b'xref\n0 %d\n' % (len(order) + 1)
+        out += b'0000000000 65535 f \n'
+        for i in range(len(order)):
+            out += ('%010d 00000 n \n' % offsets[i + 1]).encode('latin-1')
+        out += ('trailer\n<< /Size %d /Root %d 0 R >>\nstartxref\n%d\n%%%%EOF\n'
+                % (len(order) + 1, catalog, xref_pos)).encode('latin-1')
+        return bytes(out)
+
+
+def mini_build_pdf(notes, app_version, font_dir):
+    """Собирает PDF заметок. Возвращает (bytes, note) — note для статуса."""
+    import os as _os
+    reg = bold = None
+    used_font = ''
+    for name, attr in (('Montserrat-Regular.ttf', 'reg'),
+                       ('Montserrat-Bold.ttf', 'bold')):
+        path = _os.path.join(font_dir, name)
+        try:
+            with open(path, 'rb') as f:
+                ttf = Ttf(f.read())
+            if ttf.ok:
+                if attr == 'reg':
+                    reg = ttf
+                else:
+                    bold = ttf
+                used_font = used_font or name
+        except Exception:
+            pass
+    if bold is None:
+        bold = reg
+    if reg is None:
+        return None, 'шрифт fonts/Montserrat-Regular.ttf не найден или не читается'
     try:
-        _quarantine_bad_sos()
-    except Exception:
-        pass
-    try:
-        from fpdf import FPDF as _FPDF
-        FPDF = _FPDF
-        FPDF_ERR = ''
+        doc = SimplePdf(reg, bold)
+        doc.head('Sputnik - заметки (v' + app_version + ')', 15)
+        doc.body('Экспорт: ' + time.strftime('%d.%m.%Y %H:%M'), 10)
+        doc.body('Заметок: ' + str(len(notes)) + ' (шрифт: ' +
+                 (used_font or 'нет') + ')', 10)
+        for i, note in enumerate(notes):
+            tag = note.get('tag') or 'Без темы'
+            if len(notes) > 1:
+                doc.head('Заметка ' + str(i + 1) + ' - ' + tag, 12)
+            else:
+                doc.head(tag, 12)
+            doc.body('Дата: ' + note.get('date', ''), 10)
+            doc.body(note.get('text') or '(без текста)', 11)
+            if note.get('filename'):
+                doc.body('Аудио: ' + note.get('filename'), 9)
+        data = doc.build()
+        if data is None:
+            return None, 'внутренняя ошибка сборки PDF'
+        return data, ''
     except Exception as e:
-        FPDF_ERR = str(e)
-    return FPDF
+        return None, str(e)[:160]
 
 
 crash_log_boot = crash_write('BOOT', 'imports kivy ok')
@@ -256,7 +531,7 @@ crash_write('BOOT', 'android block done, ANDROID={}'.format(ANDROID))
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
-APP_VERSION = '1.12.1'
+APP_VERSION = '1.12.3'
 LONG_TAP_SEC = 0.8
 DEFAULT_TAG = 'Без темы'
 
@@ -546,13 +821,6 @@ class NoteItem(BoxLayout):
         self._armed = False
         self.btn_delete.text = 'УДАЛИТЬ'
         self.btn_delete.set_base((0.7, 0.15, 0.15, 1))
-def fpdf_status():
-    if FPDF is not None:
-        return ''
-    msg = 'PDF недоступен: fpdf2 не загрузился'
-    if FPDF_ERR:
-        msg += ' — ' + FPDF_ERR[:160]
-    return msg
 
 
 
@@ -569,48 +837,14 @@ def read_stream_size(src):
             buf.append(c)
         return len(buf)
 def build_pdf(notes):
-    """Собирает PDF с заметками (fpdf2 + Montserrat). Возвращает bytes или None."""
-    if load_fpdf() is None:
-        return None
+    """Собирает PDF заметок на чистом Python (без fpdf2).
+    Возвращает (bytes, текст_ошибки) — при ошибке data=None."""
     try:
-        pdf = FPDF()
-        pdf.set_auto_page_break(auto=True, margin=15)
-        pdf.add_page()
-        fonts_ok = True
-        try:
-            pdf.add_font('Mont', '', os.path.join(FONT_DIR, 'Montserrat-Regular.ttf'))
-            pdf.add_font('Mont', 'B', os.path.join(FONT_DIR, 'Montserrat-Bold.ttf'))
-        except Exception as e:
-            fonts_ok = False
-            print('PDF fonts failed:', e)
-        family = 'Mont' if fonts_ok else 'Helvetica'
-        def head(txt, size):
-            pdf.set_font(family, 'B', size)
-            pdf.multi_cell(0, size * 0.7, txt)
-
-
-
-
-        def body(txt, size):
-            pdf.set_font(family, '', size)
-            pdf.multi_cell(0, size * 0.65, txt)
-        head('Sputnik - заметки (v' + APP_VERSION + ')', 15)
-        body('Экспорт: ' + time.strftime('%d.%m.%Y %H:%M'), 10)
-        body('Заметок: ' + str(len(notes)), 10)
-        for i, note in enumerate(notes):
-            tag = note.get('tag') or DEFAULT_TAG
-            if len(notes) > 1:
-                head('Заметка ' + str(i + 1) + ' - ' + tag, 12)
-            else:
-                head(tag, 12)
-            body('Дата: ' + note.get('date', ''), 10)
-            body(note.get('text') or '(без текста)', 11)
-            if note.get('filename'):
-                body('Аудио: ' + note.get('filename'), 9)
-        return bytes(pdf.output())
+        return mini_build_pdf(notes, APP_VERSION, FONT_DIR)
     except Exception as e:
-        print('build_pdf failed:', e)
-        return None
+        return None, str(e)[:160]
+
+
 def create_media_entry(data, filename, mime_type, collection, relative_path):
     """Создаёт свежую запись в MediaStore и возвращает
     (uri_obj, uri_str, размер, фактическое_имя).
@@ -1270,9 +1504,9 @@ class DictaphoneApp(App):
                     result.get('readback', -1)))
     def export_note_pdf(self, note):
         """PDF одной заметки."""
-        data = build_pdf([note])
+        data, pdf_err = build_pdf([note])
         if data is None:
-            self.show_status(fpdf_status())
+            self.show_status('PDF не собрался: ' + (pdf_err or 'неизвестная ошибка'))
             return
         filename = 'note_' + time.strftime('%Y%m%d_%H%M%S') + '.pdf'
         self._save_pdf(data, filename, 1)
@@ -1281,9 +1515,9 @@ class DictaphoneApp(App):
         if not self.notes:
             self.show_status('PDF: заметок нет — экспортировать нечего')
             return
-        data = build_pdf(self.notes)
+        data, pdf_err = build_pdf(self.notes)
         if data is None:
-            self.show_status(fpdf_status())
+            self.show_status('PDF не собрался: ' + (pdf_err or 'неизвестная ошибка'))
             return
         filename = 'notes_' + time.strftime('%Y%m%d_%H%M%S') + '.pdf'
         self._save_pdf(data, filename, len(self.notes))
