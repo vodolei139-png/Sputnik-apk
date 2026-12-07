@@ -1393,7 +1393,7 @@ class DictaphoneApp(App):
         self.btn_pdf.bind(on_release=self.export_notes_pdf)
         btn_row.add_widget(self.btn_pdf)
         content.add_widget(btn_row)
-                btn_row2 = BoxLayout(
+            btn_row2 = BoxLayout(
             orientation='horizontal',
             size_hint_y=None,
             height=56,
