@@ -19,20 +19,11 @@ from kivy.uix.popup import Popup
 from kivy.core.window import Window
 from kivy.graphics import (Color, Rectangle, PushMatrix, PopMatrix, Rotate,Translate)
 
-
-
-
 FONT_REGULAR = 'fonts/Montserrat-Regular.ttf'
 FONT_BOLD = 'fonts/Montserrat-Bold.ttf'
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
 
-
-
-
 CRASH_LOG_NAME = 'sputnik_crash.txt'
-
-
-
 
 def _crash_paths():
     paths = []
@@ -51,10 +42,6 @@ def _crash_paths():
     except Exception:
         pass
     return paths
-
-
-
-
 def crash_write(tag, text):
     stamp = time.strftime('%Y-%m-%d %H:%M:%S')
     for p in _crash_paths():
@@ -66,10 +53,6 @@ def crash_write(tag, text):
                 f.write('\n{} [{}] {}\n'.format(stamp, tag, text))
         except Exception:
             pass
-
-
-
-
 def crash_tb(tag):
     try:
         import traceback
