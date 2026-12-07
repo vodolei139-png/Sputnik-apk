@@ -1139,6 +1139,13 @@ def resample_to_16k_mono(pcm, sr, ch):
         out.append(int(mono[p0] * (1.0 - frac) + mono[p1] * frac))
     return out.tobytes()
 
+def _vosk_model_if_loaded(model_dir):
+    """Возвращает уже загруженную модель или создаёт её один раз."""
+    global _vosk_model
+    cls = _vosk_cls()
+    if _vosk_model is None:
+        _vosk_model = cls['Model'](model_dir)
+    return _vosk_model
 
 def transcribe_pcm(model_dir, pcm, errors):
     """Прогоняет PCM 16к моно через vosk. Возвращает текст."""
@@ -1403,6 +1410,32 @@ class DictaphoneApp(App):
         self.btn_pdf.bind(on_release=self.export_notes_pdf)
         btn_row.add_widget(self.btn_pdf)
         content.add_widget(btn_row)
+                btn_row2 = BoxLayout(
+            orientation='horizontal',
+            size_hint_y=None,
+            height=56,
+            spacing=8,
+        )
+        self.btn_pause = RaiseButton(
+            text='ПАУЗА',
+            font_name=FONT_BOLD,
+            font_size='14sp',
+            base=(0.5, 0.5, 0.55, 1),
+            size_hint_x=0.5,
+        )
+        self.btn_pause.bind(on_release=self.toggle_pause)
+        btn_row2.add_widget(self.btn_pause)
+        self.btn_backup = RaiseButton(
+            text='БЭКАП ЗАМЕТОК',
+            font_name=FONT_BOLD,
+            font_size='14sp',
+            base=(0.6, 0.4, 0.1, 1),
+            size_hint_x=0.5,
+        )
+        self.btn_backup.bind(on_release=self.backup_notes)
+        btn_row2.add_widget(self.btn_backup)
+        content.add_widget(btn_row2)
+
         content.add_widget(Label(
             text='Записи: Music/Sputnik (общедоступная папка)',
             font_name=FONT_REGULAR,
@@ -1740,9 +1773,14 @@ class DictaphoneApp(App):
         if self.timer_event:
             self.timer_event.cancel()
             self.timer_event = None
-    def tick_timer(self, dt):
-        elapsed = int(time.time() - self.rec_start)
-        self.lbl_status.text = 'Идёт запись: {:02d}:{:02d}'.format(elapsed // 60, elapsed % 60)
+        def tick_timer(self, dt):
+        if self.is_paused:
+            m = int(self.rec_accum)
+            self.lbl_status.text = 'ПАУЗА: {:02d}:{:02d}'.format(m // 60, m % 60)
+            return
+        elapsed = int(self.rec_accum + (time.time() - self.rec_start))
+        self.lbl_status.text = 'Идёт запись: {:02d}:{:02d} • слов: {}'.format(
+            elapsed // 60, elapsed % 60, self._rt_words)
     def toggle_recording(self, *args):
         if self.is_recording:
             self.stop_recording()
@@ -1757,6 +1795,34 @@ class DictaphoneApp(App):
             return
         try:
             if not os.path.isdir(self.user_data_dir):
+    def toggle_pause(self, *args):
+        if not self.is_recording:
+            self.show_status('Пауза доступна только во время записи')
+            return
+        if not self.is_paused:
+            try:
+                self.recorder.pause()
+            except Exception as e:
+                self.show_status('Пауза не поддерживается: ' + str(e)[:80])
+                return
+            self.rec_accum += time.time() - self.rec_start
+            self.is_paused = True
+            self._rt_paused = True
+            self.btn_pause.text = 'ПРОДОЛЖИТЬ'
+            self.btn_pause.set_base((0.1, 0.5, 0.7, 1))
+            self.tick_timer(0)
+        else:
+            try:
+                self.recorder.start()
+            except Exception as e:
+                self.show_status('Не продолжить запись: ' + str(e)[:80])
+                return
+            self.rec_start = time.time()
+            self.is_paused = False
+            self._rt_paused = False
+            self.btn_pause.text = 'ПАУЗА'
+            self.btn_pause.set_base((0.5, 0.5, 0.55, 1))
+            self.show_status('Запись продолжается')
 
 
 
@@ -1775,10 +1841,13 @@ class DictaphoneApp(App):
             self.recorder = rec
             self.is_recording = True
             self.rec_start = time.time()
+            self.rec_accum = 0.0
+            self.is_paused = False
             self.btn_record.text = 'ОСТАНОВИТЬ'
             self.btn_record.set_base((0.1, 0.6, 0.3, 1))
             self.tick_timer(0)
             self.timer_event = Clock.schedule_interval(self.tick_timer, 1)
+            self._rt_start()
         except Exception as e:
             self.stop_timer()
             self.is_recording = False
@@ -1787,6 +1856,7 @@ class DictaphoneApp(App):
             self.btn_record.set_base((0.85, 0.2, 0.2, 1))
             self.show_status('Ошибка записи: ' + str(e))
     def stop_recording(self):
+        rt_text = self._rt_stop_collect()
         try:
             if self.recorder:
                 self.recorder.stop()
@@ -1794,17 +1864,22 @@ class DictaphoneApp(App):
                 self.recorder = None
             self.stop_timer()
             self.is_recording = False
+            self.is_paused = False
             self.btn_record.text = 'НАЧАТЬ ЗАПИСЬ'
             self.btn_record.set_base((0.85, 0.2, 0.2, 1))
-            self.publish_record()
+            self.publish_record(rt_text)
         except Exception as e:
             self.stop_timer()
             self.is_recording = False
+            self.is_paused = False
             self.recorder = None
             self.btn_record.text = 'НАЧАТЬ ЗАПИСЬ'
             self.btn_record.set_base((0.85, 0.2, 0.2, 1))
             self.show_status('Ошибка остановки: ' + str(e))
     def publish_record(self):
+                    'text': ((self.txt_note.text.strip() + '\n' + rt_text)
+                     if self.txt_note.text.strip() and rt_text
+                     else (rt_text or self.txt_note.text.strip() or '(без текста)')),
         temp_path = self.temp_path
         if not temp_path or not os.path.exists(temp_path):
             self.show_status('Файл записи не найден')
@@ -2094,6 +2169,14 @@ class DictaphoneApp(App):
             t.start()
         except Exception as e:
             self._trans_busy = False
+            self.is_paused = False
+            self.rec_accum = 0.0
+            self._rt_stop_flag = False
+            self._rt_paused = False
+            self._rt_words = 0
+            self._rt_thread = None
+            self._rt_text_parts = []
+            self._rt_error = ''
             self.show_status('Не запустить поток расшифровки: ' + str(e)[:100])
 
     def _transcribe_audio_path(self, note):
@@ -2151,6 +2234,162 @@ class DictaphoneApp(App):
         except Exception as e:
             crash_tb('TRANSCRIBE')
             result['err'] = str(e)[:150]
+            def backup_notes(self, *args):
+        """Кладёт копию заметок в Download/Sputnik с датой в имени."""
+        try:
+            data = json.dumps(
+                self.notes, ensure_ascii=False, indent=2).encode('utf-8')
+        except Exception as e:
+            self.show_status('Бэкап: заметки не читаются: ' + str(e)[:80])
+            return
+        filename = 'notes_backup_' + time.strftime('%Y%m%d_%H%M%S') + '.json'
+        if not ANDROID:
+            try:
+                path = os.path.join(self.user_data_dir, filename)
+                with open(path, 'wb') as f:
+                    f.write(data)
+                self.show_status('Бэкап (без Android): ' + path)
+            except Exception as e:
+                self.show_status('Бэкап не удался: ' + str(e)[:100])
+            return
+        try:
+            sdk = int(BuildVersion.SDK_INT)
+        except Exception:
+            sdk = 0
+        if sdk >= 29:
+            uri, uri_str, readback, actual_name = create_media_entry(
+                data, filename, 'application/json',
+                MediaStoreDownloads.EXTERNAL_CONTENT_URI, EXPORT_DIR)
+            if uri is None or readback != len(data):
+                self.show_status('Бэкап не удался: файл {} б, uri {} б'.format(
+                    len(data), readback))
+                return
+            self.show_status('Бэкап: {} заметок в {}'.format(
+                len(self.notes), EXPORT_DIR))
+            return
+        try:
+            base = Environment.getExternalStoragePublicDirectory(
+                Environment.DIRECTORY_DOWNLOADS)
+            folder = os.path.join(str(base), 'Sputnik')
+            if not os.path.isdir(folder):
+                os.makedirs(folder)
+            with open(os.path.join(folder, filename), 'wb') as f:
+                f.write(data)
+            self.show_status('Бэкап: {} заметок в Download/Sputnik'.format(
+                len(self.notes)))
+        except Exception as e:
+            self.show_status('Бэкап не удался: ' + str(e)[:120])
+
+    def _rt_start(self):
+        """Параллельное распознавание с микрофона (vosk, офлайн)."""
+        try:
+            self._rt_stop_flag = False
+            self._rt_paused = False
+            self._rt_words = 0
+            self._rt_text_parts = []
+            self._rt_error = ''
+            self._rt_thread = threading.Thread(
+                target=self._rt_worker, daemon=True)
+            self._rt_thread.start()
+        except Exception as e:
+            print('realtime start failed:', e)
+
+    def _rt_worker(self):
+        try:
+            from jnius import jarray
+        except Exception as e:
+            self._rt_error = 'jnius: ' + str(e)[:80]
+            return
+        rec = None
+        audio = None
+        try:
+            model_dir = ensure_model_unpacked(self.user_data_dir)
+            cls = _vosk_cls()
+            rec = cls['Recognizer'](_vosk_model_if_loaded(model_dir), 16000.0)
+            min_buf = int(AudioRecordCls.getMinBufferSize(
+                16000,
+                int(AudioFormatCls.CHANNEL_IN_MONO),
+                int(AudioFormatCls.ENCODING_PCM_16BIT)))
+            if min_buf <= 0:
+                self._rt_error = 'AudioRecord: буфер не получен'
+                return
+            audio = AudioRecordCls(
+                int(AudioSource.MIC), 16000,
+                int(AudioFormatCls.CHANNEL_IN_MONO),
+                int(AudioFormatCls.ENCODING_PCM_16BIT),
+                max(min_buf * 4, 16000))
+            audio.startRecording()
+            buf = jarray.zeros(1600, 'h')
+            while not self._rt_stop_flag:
+                if self._rt_paused:
+                    time.sleep(0.05)
+                    continue
+                n = int(audio.read(buf, 0, 1600))
+                if n <= 0:
+                    time.sleep(0.01)
+                    continue
+                try:
+                    pcm = array.array('h', bytes(buf)[:n * 2])
+                except Exception:
+                    pcm = array.array('h',
+                                      [int(buf[i]) for i in range(n)])
+                if rec.acceptWaveForm(pcm.tobytes(), len(pcm) * 2):
+                    self._rt_consume(rec)
+            try:
+                fr = json.loads(str(rec.getFinalResult()))
+                ftxt = fr.get('text', '')
+                if ftxt:
+                    self._rt_text_parts.append(ftxt)
+            except Exception:
+                pass
+        except Exception as e:
+            self._rt_error = 'audio: ' + str(e)[:100]
+        finally:
+            try:
+                if rec is not None:
+                    rec.close()
+            except Exception:
+                pass
+            if audio is not None:
+                try:
+                    audio.stop()
+                    audio.release()
+                except Exception:
+                    pass
+
+    def _rt_consume(self, rec):
+        try:
+            j = json.loads(str(rec.getResult()))
+            txt = j.get('text', '')
+            if txt:
+                self._rt_text_parts.append(txt)
+        except Exception:
+            pass
+        words = sum(len(t.split()) for t in self._rt_text_parts)
+        try:
+            pj = json.loads(str(rec.getPartialResult()))
+            ptxt = pj.get('partial', '')
+            if ptxt:
+                words += len(ptxt.split())
+        except Exception:
+            pass
+        self._rt_words = words
+
+    def _rt_stop_collect(self):
+        """Останавливает живое распознавание, возвращает накопленный текст."""
+        self._rt_stop_flag = True
+        self._rt_paused = False
+        t = getattr(self, '_rt_thread', None)
+        if t is not None and t.is_alive():
+            try:
+                t.join(3.0)
+            except Exception:
+                pass
+        self._rt_thread = None
+        text = ' '.join(getattr(self, '_rt_text_parts', [])).strip()
+        if getattr(self, '_rt_error', ''):
+            crash_write('RT', self._rt_error)
+        return text
         def _done(dt):
             self._trans_busy = False
             if result['text']:
@@ -2172,59 +2411,52 @@ class DictaphoneApp(App):
         except Exception:
             self.show_status(text)
 
-    def load_notes(self):
+        def load_notes(self):
         self.notes = []
+        base_dir = getattr(self, 'user_data_dir', '.')
+        path = os.path.join(base_dir, NOTES_FILE)
+        data = None
         try:
-            path = os.path.join(self.user_data_dir, NOTES_FILE)
             if os.path.exists(path):
                 with open(path, 'r', encoding='utf-8') as f:
                     data = json.load(f)
-                if isinstance(data, list):
-                    self.notes = data
-            for n in self.notes:
-                if not n.get('tag'):
-                    n['tag'] = DEFAULT_TAG
         except Exception as e:
-            print('load_notes error:', e)
-    def save_notes(self):
+            crash_write('NOTES', 'основной файл побился: ' + str(e)[:120])
+            data = None
+        if not isinstance(data, list):
+            try:
+                bak = os.path.join(base_dir, NOTES_BAK)
+                if os.path.exists(bak):
+                    with open(bak, 'r', encoding='utf-8') as f:
+                        data = json.load(f)
+                    if isinstance(data, list):
+                        crash_write('NOTES', 'восстановлено из бэкапа: {} заметок'.format(len(data)))
+            except Exception as e:
+                print('load backup error:', e)
+                data = None
+        if isinstance(data, list):
+            self.notes = data
+        for n in self.notes:
+            if not n.get('tag'):
+                n['tag'] = DEFAULT_TAG
+
+        def save_notes(self):
         try:
             if not os.path.isdir(self.user_data_dir):
                 os.makedirs(self.user_data_dir)
             path = os.path.join(self.user_data_dir, NOTES_FILE)
+            data = json.dumps(self.notes, ensure_ascii=False, indent=2)
             with open(path, 'w', encoding='utf-8') as f:
-                json.dump(self.notes, f, ensure_ascii=False, indent=2)
+                f.write(data)
+            try:
+                with open(os.path.join(self.user_data_dir, NOTES_BAK),
+                          'w', encoding='utf-8') as f:
+                    f.write(data)
+            except Exception as e:
+                print('backup write error:', e)
         except Exception as e:
             print('save_notes error:', e)
-    def on_search(self, instance, value):
-        self.refresh_notes_ui(search=value.strip().lower())
-    def refresh_notes_ui(self, search=''):
-        self.list_container.clear_widgets()
-        notes = self.notes
-        if self.current_tag != 'Все':
-            notes = [n for n in notes
-                     if (n.get('tag') or DEFAULT_TAG) == self.current_tag]
-        if search:
-            notes = [n for n in notes if search in (n.get('text') or '').lower()]
-        if not notes:
-            empty_lbl = Label(
-                text='Заметок нет — попробуйте другую метку или начните запись',
-                font_name=FONT_REGULAR,
-                color=(0.45, 0.45, 0.45, 1),
-                font_size='13sp',
-                size_hint_y=None,
-                height=44,
-                halign='center',
-            )
-            empty_lbl.bind(width=lambda inst, w: setattr(
-                inst, 'text_size', (w, inst.height)))
-            self.list_container.add_widget(empty_lbl)
-            return
-        for index, note in enumerate(notes):
-            self.list_container.add_widget(
-                NoteItem(note, index, self.play_note, self.share_note,
-                         self.export_note_pdf, self.delete_note, self.edit_note,
-                         self.transcribe_note)
-            )
+
     def show_status(self, text):
         self.lbl_status.text = text
         print('[STATUS]', text)
@@ -2235,15 +2467,7 @@ def _crash_hook(t, v, tb):
     except Exception:
         pass
     sys.__excepthook__(t, v, tb)
-
-
-
-
-sys.excepthook = _crash_hook
-
-
-
-
+    sys.excepthook = _crash_hook
 if __name__ == '__main__':
     crash_write('BOOT', 'before App.run')
     try:
