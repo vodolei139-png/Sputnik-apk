@@ -588,7 +588,7 @@ crash_write('BOOT', 'android block done, ANDROID={}'.format(ANDROID))
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
-APP_VERSION = '1.12.4'
+APP_VERSION = '1.12.5'
 LONG_TAP_SEC = 0.8
 DEFAULT_TAG = 'Без темы'
 
