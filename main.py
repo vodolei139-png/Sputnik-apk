@@ -588,7 +588,7 @@ crash_write('BOOT', 'android block done, ANDROID={}'.format(ANDROID))
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
-APP_VERSION = '1.12.5'
+APP_VERSION = '1.12.7'
 LONG_TAP_SEC = 0.8
 DEFAULT_TAG = 'Без темы'
 
@@ -998,7 +998,6 @@ def decode_audio(source_path, errors):
         MediaCodec = autoclass('android.media.MediaCodec')
         MediaFormat = autoclass('android.media.MediaFormat')
         BufferInfo = autoclass('android.media.MediaCodec$BufferInfo')
-        ByteBuffer = autoclass('java.nio.ByteBuffer')
     except Exception as e:
         errors.append('autoclass: ' + str(e)[:100])
         return None, 0, 0
@@ -1021,7 +1020,7 @@ def decode_audio(source_path, errors):
         if track < 0:
             errors.append('аудио-дорожка не найдена')
             return None, 0, 0
-        extractor.selectTrack(track)
+        ext.selectTrack(track)
         try:
             sr = int(fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE))
         except Exception:
@@ -1033,35 +1032,25 @@ def decode_audio(source_path, errors):
         codec = MediaCodec.createDecoderByType(mime)
         codec.configure(fmt, None, None, 0)
         codec.start()
-        EOS = MediaCodec.BUFFER_FLAG_END_OF_STREAM
-        FMT_CHANGED = MediaCodec.INFO_OUTPUT_FORMAT_CHANGED
+        EOS = int(MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+        FMT_CHANGED = int(MediaCodec.INFO_OUTPUT_FORMAT_CHANGED)
         info = BufferInfo()
-        bb = ByteBuffer.allocate(32768)
         in_done = False
         empty_drains = 0
         while True:
             if not in_done:
                 idx = codec.dequeueInputBuffer(0)
                 if idx >= 0:
-                    n = 0
+                    ib = codec.getInputBuffer(idx)
+                    ib.clear()
                     try:
-                        n = int(ext.readSampleData(bb, 0))
+                        n = int(ext.readSampleData(ib, 0))
                     except Exception:
-                        n = 0
+                        n = -1
                     if n > 0:
-                        raw = bb.array()
-                        data = bytes(raw[:n]) if isinstance(
-                            raw, (bytes, bytearray)) else None
-                        if data is not None:
-                            ib = codec.getInputBuffer(idx)
-                            ib.clear()
-                            ib.put(data, 0, n)
-                            codec.queueInputBuffer(
-                                idx, 0, n, int(ext.getSampleTime()), 0)
-                            ext.advance()
-                        else:
-                            codec.queueInputBuffer(idx, 0, 0, 0, EOS)
-                            in_done = True
+                        codec.queueInputBuffer(
+                            idx, 0, n, int(ext.getSampleTime()), 0)
+                        ext.advance()
                     else:
                         codec.queueInputBuffer(idx, 0, 0, 0, EOS)
                         in_done = True
@@ -1073,16 +1062,20 @@ def decode_audio(source_path, errors):
                     if info.size > 0:
                         outb = codec.getOutputBuffer(ob)
                         if outb is not None:
-                            outb.position(info.offset)
-                            outb.limit(info.offset + info.size)
-                            chunk = bytearray(info.size)
-                            outb.get(chunk)
-                            pcm.extend(chunk)
+                            try:
+                                outb.position(int(info.offset))
+                                outb.limit(int(info.offset) + int(info.size))
+                                chunk = bytearray(int(info.size))
+                                outb.get(chunk)
+                                pcm.extend(chunk)
+                            except Exception as e2:
+                                errors.append('pcm-copy: ' + str(e2)[:100])
+                                return None, 0, 0
                     try:
                         codec.releaseOutputBuffer(ob, False)
                     except Exception:
                         pass
-                    if info.flags & EOS:
+                    if int(info.flags) & EOS:
                         return bytes(pcm), sr, ch
                 elif ob == FMT_CHANGED:
                     drained = True
