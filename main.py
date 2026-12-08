@@ -525,17 +525,11 @@ try:
     UriCls = autoclass('android.net.Uri')
     FileCls = autoclass('java.io.File')
     PythonActivity = autoclass('org.kivy.android.PythonActivity')
-
-
-
-
+    AudioRecordCls = autoclass('android.media.AudioRecord')
+    AudioFormatCls = autoclass('android.media.AudioFormat')
     class AccelListener(PythonJavaClass):
         """Слушатель акселерометра: пишет наклон в приложение."""
         __javainterfaces__ = ['android/hardware/SensorEventListener']
-
-
-
-
         def __init__(self, app):
             super(AccelListener, self).__init__()
             self.app = app
@@ -1302,6 +1296,14 @@ class DictaphoneApp(App):
         self.current_tag = 'Все'
         self._tag_buttons = []
         self._trans_busy = False
+        self.is_paused = False
+        self.rec_accum = 0.0
+        self._rt_stop_flag = False
+        self._rt_paused = False
+        self._rt_words = 0
+        self._rt_thread = None
+        self._rt_text_parts = []
+        self._rt_error = ''
         self.load_notes()
     def build(self):
         Window.clearcolor = (1, 1, 1, 1)
@@ -1393,7 +1395,7 @@ class DictaphoneApp(App):
         self.btn_pdf.bind(on_release=self.export_notes_pdf)
         btn_row.add_widget(self.btn_pdf)
         content.add_widget(btn_row)
-            btn_row2 = BoxLayout(
+        btn_row2 = BoxLayout(
             orientation='horizontal',
             size_hint_y=None,
             height=56,
@@ -1756,7 +1758,8 @@ class DictaphoneApp(App):
         if self.timer_event:
             self.timer_event.cancel()
             self.timer_event = None
-        def tick_timer(self, dt):
+
+    def tick_timer(self, dt):
         if self.is_paused:
             m = int(self.rec_accum)
             self.lbl_status.text = 'ПАУЗА: {:02d}:{:02d}'.format(m // 60, m % 60)
@@ -1764,11 +1767,13 @@ class DictaphoneApp(App):
         elapsed = int(self.rec_accum + (time.time() - self.rec_start))
         self.lbl_status.text = 'Идёт запись: {:02d}:{:02d} • слов: {}'.format(
             elapsed // 60, elapsed % 60, self._rt_words)
+
     def toggle_recording(self, *args):
         if self.is_recording:
             self.stop_recording()
         else:
             self.start_recording()
+
     def start_recording(self):
         if not ANDROID:
             if ANDROID_ERR:
