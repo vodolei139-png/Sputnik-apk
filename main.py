@@ -1760,16 +1760,6 @@ class DictaphoneApp(App):
             self.stop_recording()
         else:
             self.start_recording()
-
-    def start_recording(self):
-        if not ANDROID:
-            if ANDROID_ERR:
-                self.show_status('Android-модули не загрузились: ' + ANDROID_ERR)
-            else:
-                self.show_status('Запись доступна только на Android')
-            return
-    try:
-        if not os.path.isdir(self.user_data_dir):
     def toggle_pause(self, *args):
         if not self.is_recording:
             self.show_status('Пауза доступна только во время записи')
@@ -1799,13 +1789,19 @@ class DictaphoneApp(App):
             self.btn_pause.set_base((0.5, 0.5, 0.55, 1))
             self.show_status('Запись продолжается')
 
-
-
-
+    def start_recording(self):
+        if not ANDROID:
+            if ANDROID_ERR:
+                self.show_status('Android-модули не загрузились: ' + ANDROID_ERR)
+            else:
+                self.show_status('Запись доступна только на Android')
+            return
+    try:
+        if not os.path.isdir(self.user_data_dir):
                os.makedirs(self.user_data_dir)
             self.temp_path = os.path.join(self.user_data_dir, 'rec_tmp.m4a')
             if os.path.exists(self.temp_path):
-                os.remove(self.temp_path)
+               os.remove(self.temp_path)
             rec = MediaRecorder()
             rec.setAudioSource(AudioSource.MIC)
             rec.setOutputFormat(OutputFormat.MPEG_4)
