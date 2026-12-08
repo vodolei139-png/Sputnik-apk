@@ -1848,7 +1848,7 @@ class DictaphoneApp(App):
             self.btn_record.text = 'НАЧАТЬ ЗАПИСЬ'
             self.btn_record.set_base((0.85, 0.2, 0.2, 1))
             self.show_status('Ошибка остановки: ' + str(e))
-        def publish_record(self, rt_text=''):
+            def publish_record(self, rt_text=''):
         temp_path = self.temp_path
         if not temp_path or not os.path.exists(temp_path):
             self.show_status('Файл записи не найден')
@@ -1883,7 +1883,6 @@ class DictaphoneApp(App):
                     note['tag'],
                     result.get('size', -1),
                     result.get('readback', -1)))
-
     def export_note_pdf(self, note):
         """PDF одной заметки."""
         data, pdf_err = build_pdf([note])
