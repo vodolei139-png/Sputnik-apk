@@ -615,10 +615,6 @@ def with_bg(widget, rgba):
         widget._bg_rect.size = widget.size
     widget.bind(pos=_sync, size=_sync)
     return widget
-
-
-
-
 def with_translate(widget):
     """Позволяет сдвигать виджет целиком, меняя widget._trans.x/y."""
     try:
@@ -630,10 +626,6 @@ def with_translate(widget):
     except Exception as e:
         print('with_translate failed:', e)
     return widget
-
-
-
-
 class RaiseButton(Button):
     """Кнопка с выпуклостью. База — штатная заливка Kivy с подкраской,
     объёмные кромки рисуются поверх и защищены."""
@@ -651,10 +643,6 @@ class RaiseButton(Button):
             Clock.schedule_once(self._redraw, 0)
         except Exception as e:
             print('RaiseButton init failed:', e)
-
-
-
-
     def set_base(self, color):
         self.base_color = tuple(color)
         try:
@@ -1299,7 +1287,6 @@ class DictaphoneApp(App):
         self.is_paused = False
         self.rec_accum = 0.0
         self._rt_stop_flag = False
-        self._rt_paused = False
         self._rt_words = 0
         self._rt_thread = None
         self._rt_text_parts = []
@@ -2157,14 +2144,6 @@ class DictaphoneApp(App):
             t.start()
         except Exception as e:
             self._trans_busy = False
-            self.is_paused = False
-            self.rec_accum = 0.0
-            self._rt_stop_flag = False
-            self._rt_paused = False
-            self._rt_words = 0
-            self._rt_thread = None
-            self._rt_text_parts = []
-            self._rt_error = ''
             self.show_status('Не запустить поток расшифровки: ' + str(e)[:100])
 
     def _transcribe_audio_path(self, note):
