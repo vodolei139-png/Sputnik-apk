@@ -1796,12 +1796,12 @@ class DictaphoneApp(App):
             else:
                 self.show_status('Запись доступна только на Android')
             return
-    try:
-        if not os.path.isdir(self.user_data_dir):
-               os.makedirs(self.user_data_dir)
+        try:
+            if not os.path.isdir(self.user_data_dir):
+                os.makedirs(self.user_data_dir)
             self.temp_path = os.path.join(self.user_data_dir, 'rec_tmp.m4a')
             if os.path.exists(self.temp_path):
-               os.remove(self.temp_path)
+                os.remove(self.temp_path)
             rec = MediaRecorder()
             rec.setAudioSource(AudioSource.MIC)
             rec.setOutputFormat(OutputFormat.MPEG_4)
@@ -1826,6 +1826,7 @@ class DictaphoneApp(App):
             self.btn_record.text = 'НАЧАТЬ ЗАПИСЬ'
             self.btn_record.set_base((0.85, 0.2, 0.2, 1))
             self.show_status('Ошибка записи: ' + str(e))
+
     def stop_recording(self):
         rt_text = self._rt_stop_collect()
         try:
