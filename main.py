@@ -1768,8 +1768,8 @@ class DictaphoneApp(App):
             else:
                 self.show_status('Запись доступна только на Android')
             return
-        try:
-            if not os.path.isdir(self.user_data_dir):
+    try:
+        if not os.path.isdir(self.user_data_dir):
     def toggle_pause(self, *args):
         if not self.is_recording:
             self.show_status('Пауза доступна только во время записи')
