@@ -2197,10 +2197,10 @@ class DictaphoneApp(App):
         except Exception as e:
             crash_tb('TRANSCRIBE')
             result['err'] = str(e)[:150]
-            def backup_notes(self, *args):
-        """Кладёт копию заметок в Download/Sputnik с датой в имени."""
+    """Кладёт копию заметок в Download/Sputnik с датой в имени."""
+    def backup_notes(self, *args):
         try:
-            data = json.dumps(
+          data = json.dumps(
                 self.notes, ensure_ascii=False, indent=2).encode('utf-8')
         except Exception as e:
             self.show_status('Бэкап: заметки не читаются: ' + str(e)[:80])
