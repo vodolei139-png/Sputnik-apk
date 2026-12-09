@@ -1291,6 +1291,21 @@ class DictaphoneApp(App):
         self._rt_thread = None
         self._rt_text_parts = []
         self._rt_error = ''
+                if ANDROID:
+            try:
+                base = Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_DOWNLOADS).getPath()
+                self.user_data_dir = os.path.join(str(base), 'Sputnik')
+            except Exception:
+                self.user_data_dir = os.getcwd()
+        else:
+            self.user_data_dir = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), 'Sputnik')
+        try:
+            if not os.path.isdir(self.user_data_dir):
+                os.makedirs(self.user_data_dir)
+        except Exception:
+            pass
         self.load_notes()
     def build(self):
         Window.clearcolor = (1, 1, 1, 1)
@@ -2210,6 +2225,14 @@ class DictaphoneApp(App):
                 self.show_status('Расшифровка не удалась: ' +
                                  (result['err'] or '?'))
         Clock.schedule_once(_done, 0)
+    
+    def on_search(self, *args):
+        try:
+            value = args[1] if len(args) > 1 else self.txt_search.text
+        except Exception:
+            value = ''
+        self.search_query = (value or '').strip().lower()
+        self.refresh_notes_ui()
 
     def backup_notes(self, *args):
         """Кладёт копию заметок в Download/Sputnik с датой в имени."""
