@@ -2196,11 +2196,25 @@ class DictaphoneApp(App):
             result['text'] = text
         except Exception as e:
             crash_tb('TRANSCRIBE')
-            result['err'] = str(e)[:150]
-    """Кладёт копию заметок в Download/Sputnik с датой в имени."""
+                       result['err'] = str(e)[:150]
+        def _done(dt):
+            self._trans_busy = False
+            if result['text']:
+                note['text'] = result['text']
+                self.save_notes()
+                self.refresh_notes_ui()
+                self.show_status(
+                    'Расшифровка готова: {} симв. вписано в заметку'.format(
+                        len(result['text'])))
+            else:
+                self.show_status('Расшифровка не удалась: ' +
+                                 (result['err'] or '?'))
+        Clock.schedule_once(_done, 0)
+
     def backup_notes(self, *args):
+        """Кладёт копию заметок в Download/Sputnik с датой в имени."""
         try:
-          data = json.dumps(
+            data = json.dumps(
                 self.notes, ensure_ascii=False, indent=2).encode('utf-8')
         except Exception as e:
             self.show_status('Бэкап: заметки не читаются: ' + str(e)[:80])
@@ -2353,19 +2367,6 @@ class DictaphoneApp(App):
         if getattr(self, '_rt_error', ''):
             crash_write('RT', self._rt_error)
         return text
-        def _done(dt):
-            self._trans_busy = False
-            if result['text']:
-                note['text'] = result['text']
-                self.save_notes()
-                self.refresh_notes_ui()
-                self.show_status(
-                    'Расшифровка готова: {} симв. вписано в заметку'.format(
-                        len(result['text'])))
-            else:
-                self.show_status('Расшифровка не удалась: ' +
-                                 (result['err'] or '?'))
-        Clock.schedule_once(_done, 0)
 
     def _status_async(self, text):
         """Обновить статус из фонового потока безопасно."""
@@ -2374,7 +2375,7 @@ class DictaphoneApp(App):
         except Exception:
             self.show_status(text)
 
-        def load_notes(self):
+    def load_notes(self):
         self.notes = []
         base_dir = getattr(self, 'user_data_dir', '.')
         path = os.path.join(base_dir, NOTES_FILE)
@@ -2403,7 +2404,7 @@ class DictaphoneApp(App):
             if not n.get('tag'):
                 n['tag'] = DEFAULT_TAG
 
-        def save_notes(self):
+    def save_notes(self):
         try:
             if not os.path.isdir(self.user_data_dir):
                 os.makedirs(self.user_data_dir)
@@ -2423,6 +2424,8 @@ class DictaphoneApp(App):
     def show_status(self, text):
         self.lbl_status.text = text
         print('[STATUS]', text)
+
+
 def _crash_hook(t, v, tb):
     try:
         import traceback
@@ -2430,7 +2433,11 @@ def _crash_hook(t, v, tb):
     except Exception:
         pass
     sys.__excepthook__(t, v, tb)
-    sys.excepthook = _crash_hook
+
+
+sys.excepthook = _crash_hook
+
+
 if __name__ == '__main__':
     crash_write('BOOT', 'before App.run')
     try:
@@ -2438,3 +2445,4 @@ if __name__ == '__main__':
     except Exception:
         crash_tb('CRASH-RUN')
         raise
+
