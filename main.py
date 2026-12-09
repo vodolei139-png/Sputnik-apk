@@ -1291,21 +1291,21 @@ class DictaphoneApp(App):
         self._rt_thread = None
         self._rt_text_parts = []
         self._rt_error = ''
-                if ANDROID:
-            try:
-                base = Environment.getExternalStoragePublicDirectory(
-                    Environment.DIRECTORY_DOWNLOADS).getPath()
-                self.user_data_dir = os.path.join(str(base), 'Sputnik')
-            except Exception:
-                self.user_data_dir = os.getcwd()
-        else:
-            self.user_data_dir = os.path.join(
-                os.path.dirname(os.path.abspath(__file__)), 'Sputnik')
+            if ANDROID:
         try:
-            if not os.path.isdir(self.user_data_dir):
-                os.makedirs(self.user_data_dir)
+            base = Environment.getExternalStoragePublicDirectory(
+                Environment.DIRECTORY_DOWNLOADS).getPath()
+            self.user_data_dir = os.path.join(str(base), 'Sputnik')
         except Exception:
-            pass
+            self.user_data_dir = os.getcwd()
+    else:
+        self.user_data_dir = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), 'Sputnik')
+    try:
+        if not os.path.isdir(self.user_data_dir):
+            os.makedirs(self.user_data_dir)
+    except Exception:
+        pass
         self.load_notes()
     def build(self):
         Window.clearcolor = (1, 1, 1, 1)
