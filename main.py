@@ -2196,7 +2196,7 @@ class DictaphoneApp(App):
             result['text'] = text
         except Exception as e:
             crash_tb('TRANSCRIBE')
-                       result['err'] = str(e)[:150]
+            result['err'] = str(e)[:150]
         def _done(dt):
             self._trans_busy = False
             if result['text']:
@@ -2215,7 +2215,7 @@ class DictaphoneApp(App):
         """Кладёт копию заметок в Download/Sputnik с датой в имени."""
         try:
             data = json.dumps(
-                self.notes, ensure_ascii=False, indent=2).encode('utf-8')
+            self.notes, ensure_ascii=False, indent=2).encode('utf-8')
         except Exception as e:
             self.show_status('Бэкап: заметки не читаются: ' + str(e)[:80])
             return
