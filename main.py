@@ -1,4 +1,18 @@
 ﻿# -*- coding: utf-8 -*-
+import sys, os, time, traceback
+
+def _fatal_hook(tp, val, tb):
+    try:
+        d = '/sdcard/Download/Sputnik'
+        os.makedirs(d, exist_ok=True)
+        with open(d + '/sputnik_crash.txt', 'a') as f:
+            f.write(time.strftime('[%H:%M:%S] ') + 'FATAL ' + tp.__name__ + '\n')
+            traceback.print_exception(tp, val, tb, file=f)
+    except Exception:
+        pass
+
+sys.excepthook = _fatal_hook
+
 import os
 import json
 import time
