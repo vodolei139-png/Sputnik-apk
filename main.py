@@ -37,15 +37,11 @@ def _crash_paths():
     except Exception:
         pass
     try:
-        if ANDROID:
-            env = globals().get('Environment')
-            if env is not None:
-                base = env.getExternalStoragePublicDirectory(
-                    env.DIRECTORY_DOWNLOADS).getPath()
-                paths.append(os.path.join(base, 'Sputnik', CRASH_LOG_NAME))
+        paths.append('/sdcard/Download/Sputnik/' + CRASH_LOG_NAME)
     except Exception:
         pass
     return paths
+
 def crash_write(tag, text):
     stamp = time.strftime('%Y-%m-%d %H:%M:%S')
     for p in _crash_paths():
@@ -64,13 +60,6 @@ def crash_tb(tag):
     except Exception:
         pass
 
-
-
-
-
-
-
-
 def _so_machine(path):
     """EM-код ELF-файла или None, если файл не ELF."""
     try:
@@ -82,13 +71,6 @@ def _so_machine(path):
         return struct.unpack('<H', head[18:20])[0]
     except Exception:
         return None
-
-
-
-
-
-
-
 
 def _quarantine_bad_sos():
     """Убирает .so-библиотеки чужой архитектуры (например, arm32 на arm64):
@@ -580,7 +562,7 @@ try:
     OutputFormat = autoclass('android.media.MediaRecorder$OutputFormat')
     BuildVersion = autoclass('android.os.Build$VERSION')
     ContentValues = autoclass('android.content.ContentValues')
-    MediaStoreAudio = autoclass('android.provider.MediaStoreMedia')
+    MediaStoreAudio = autoclass('android.provider.MediaStore$Audio$Media')
     MediaExtractorCls = autoclass('android.media.MediaExtractor')
     MediaCodecCls = autoclass('android.media.MediaCodec')
     Environment = autoclass('android.os.Environment')
