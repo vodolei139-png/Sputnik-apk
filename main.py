@@ -1,6 +1,12 @@
 ﻿# -*- coding: utf-8 -*-
+try:
+    d = '/storage/emulated/0/Download/Sputnik'
+    os.makedirs(d, exist_ok=True)
+    with open(d + '/sputnik_crash.txt', 'a') as f:
+        f.write(time.strftime('[%H:%M:%S] ') + '[ALIVE] main.py started\n')
+except Exception:
+    pass
 import sys, os, time, traceback
-
 def _fatal_hook(tp, val, tb):
     try:
         d = '/sdcard/Download/Sputnik'
