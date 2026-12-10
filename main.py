@@ -1,4 +1,23 @@
 ﻿# -*- coding: utf-8 -*-
+import sys, os, time, traceback
+
+_LOG_MSGS = []
+
+def _try_log(msg):
+    _LOG_MSGS.append(msg)
+    for d in ('/sdcard/Download/Sputnik', '/storage/emulated/0/Download/Sputnik'):
+        try:
+            os.makedirs(d, exist_ok=True)
+            with open(d + '/sputnik_crash.txt', 'a') as f:
+                f.write(time.strftime('[%H:%M:%S] ') + msg + '\n')
+                for m in _LOG_MSGS[:-1]:
+                    f.write(time.strftime('[%H:%M:%S] ') + m + '\n')
+            _LOG_MSGS.clear()
+            return
+    except Exception as e:
+        err = e
+
+_try_log('[ALIVE] main.py started')
 try:
     d = '/storage/emulated/0/Download/Sputnik'
     os.makedirs(d, exist_ok=True)
