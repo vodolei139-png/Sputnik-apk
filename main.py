@@ -1,43 +1,4 @@
-﻿# -*- coding: utf-8 -*-
-import sys, os, time, traceback
-
-_LOG_MSGS = []
-
-def _try_log(msg):
-    _LOG_MSGS.append(msg)
-    for d in ('/sdcard/Download/Sputnik', '/storage/emulated/0/Download/Sputnik'):
-        try:
-            os.makedirs(d, exist_ok=True)
-            with open(d + '/sputnik_crash.txt', 'a') as f:
-                f.write(time.strftime('[%H:%M:%S] ') + msg + '\n')
-                for m in _LOG_MSGS[:-1]:
-                    f.write(time.strftime('[%H:%M:%S] ') + m + '\n')
-            _LOG_MSGS.clear()
-            return
-    except Exception as e:
-        err = e
-
-_try_log('[ALIVE] main.py started')
-try:
-    d = '/storage/emulated/0/Download/Sputnik'
-    os.makedirs(d, exist_ok=True)
-    with open(d + '/sputnik_crash.txt', 'a') as f:
-        f.write(time.strftime('[%H:%M:%S] ') + '[ALIVE] main.py started\n')
-except Exception:
-    pass
-import sys, os, time, traceback
-def _fatal_hook(tp, val, tb):
-    try:
-        d = '/sdcard/Download/Sputnik'
-        os.makedirs(d, exist_ok=True)
-        with open(d + '/sputnik_crash.txt', 'a') as f:
-            f.write(time.strftime('[%H:%M:%S] ') + 'FATAL ' + tp.__name__ + '\n')
-            traceback.print_exception(tp, val, tb, file=f)
-    except Exception:
-        pass
-
-sys.excepthook = _fatal_hook
-
+# -*- coding: utf-8 -*-
 import os
 import json
 import time
@@ -45,6 +6,7 @@ import sys
 import threading
 import zipfile
 import array
+
 
 from kivy.app import App
 from kivy.clock import Clock
@@ -1478,12 +1440,6 @@ class DictaphoneApp(App):
         except Exception:
             pass
         self.load_notes()
-    def on_search(self, *args):
-        try:
-            self.log("[STUB] on_search called")
-        except Exception:
-            pass
-
     def build(self):
         Window.clearcolor = (1, 1, 1, 1)
         root = FloatLayout()
@@ -2412,49 +2368,7 @@ class DictaphoneApp(App):
                                  (result['err'] or '?'))
         Clock.schedule_once(_done, 0)
     
-    def refresh_notes_ui(self, search=None, *args):
-        if search is None:
-            search = getattr(self, 'search_query', '') or ''
-        self.search_query = (search or '').strip().lower()
-        try:
-            self.list_container.clear_widgets()
-        except Exception:
-            return
-        notes = getattr(self, 'notes', [])
-        tag = getattr(self, 'current_tag', 'Все')
-        q = self.search_query
-        shown = 0
-        for idx in range(len(notes) - 1, -1, -1):
-            n = notes[idx]
-            if not isinstance(n, dict):
-                continue
-            ntag = n.get('tag') or DEFAULT_TAG
-            if tag != 'Все' and ntag != tag:
-                continue
-            ntext = n.get('text') or ''
-            if q and (q not in ntext.lower()) and (q not in str(ntag).lower()):
-                continue
-            shown += 1
-            item = NoteItem(
-                n, idx,
-                on_play=self.play_note,
-                on_share=self.share_note,
-                on_pdf=self.export_note_pdf,
-                on_delete=self.delete_note,
-                on_edit=self.edit_note,
-                on_transcribe=self.transcribe_note)
-            self.list_container.add_widget(item)
-        if not shown:
-            self.list_container.add_widget(Label(
-                text='Заметок нет' if not notes else 'Ничего не найдено',
-                font_name=FONT_REGULAR,
-                color=(0.4, 0.4, 0.4, 1),
-                size_hint_y=None,
-                height=60))
-
-
     def on_search(self, *args):
-        self.log("on_search stub called")
         try:
             value = args[1] if len(args) > 1 else self.txt_search.text
         except Exception:
