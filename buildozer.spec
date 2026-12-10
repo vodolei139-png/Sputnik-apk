@@ -11,7 +11,7 @@ icon.filename = %(source.dir)s/icon.png
 presplash.filename = %(source.dir)s/presplash.png
 
 android.skip_update = True
-p4a.branch = v2026.05.09
+p4a.branch = develop
 requirements = python3==3.11.9,hostpython3==3.11.9,kivy,pyjnius
 orientation = portrait
 fullscreen = 0
