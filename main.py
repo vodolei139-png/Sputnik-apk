@@ -1439,11 +1439,12 @@ class DictaphoneApp(App):
         except Exception:
             pass
         self.load_notes()
-        def on_search(self, *args):
+            def on_search(self, *args):
         try:
             self.log("[STUB] on_search called")
         except Exception:
             pass
+
     def build(self):
         Window.clearcolor = (1, 1, 1, 1)
         root = FloatLayout()
