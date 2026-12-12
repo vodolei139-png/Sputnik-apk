@@ -542,6 +542,17 @@ def mini_build_pdf(notes, app_version, font_dir):
 
 
 crash_log_boot = crash_write('BOOT', 'imports kivy ok')
+from kivy.base import ExceptionHandler, ExceptionManager
+
+class _KivyCrashHandler(ExceptionHandler):
+    def handle_exception(self, inst):
+        try:
+            crash_write('KIVY', repr(inst)[:500])
+        except Exception:
+            pass
+        return ExceptionManager.PASS
+
+ExceptionManager.add_handler(_KivyCrashHandler())
 
 
 
@@ -1424,6 +1435,7 @@ class DictaphoneApp(App):
             pass
         self.load_notes()
     def build(self):
+        crash_write('BOOT', 'build() start')
         Window.clearcolor = (1, 1, 1, 1)
         root = FloatLayout()
         content = BoxLayout(orientation='vertical', padding=10, spacing=8)
