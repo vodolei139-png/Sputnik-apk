@@ -1379,7 +1379,7 @@ def save_to_music(temp_path):
         result['note'] = 'Copy: ' + str(e)[:120]
         return result
 class DictaphoneApp(App):
-        user_data_dir = StringProperty('')
+    user_data_dir = StringProperty('')
     def __init__(self, **kwargs):
         super(DictaphoneApp, self).__init__(**kwargs)
         self.notes = []
