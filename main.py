@@ -19,7 +19,7 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.popup import Popup
 from kivy.core.window import Window
 from kivy.graphics import (Color, Rectangle, PushMatrix, PopMatrix, Rotate,Translate)
-
+from kivy.properties import StringProperty
 
 FONT_REGULAR = 'fonts/Montserrat-Regular.ttf'
 FONT_BOLD = 'fonts/Montserrat-Bold.ttf'
@@ -1379,6 +1379,7 @@ def save_to_music(temp_path):
         result['note'] = 'Copy: ' + str(e)[:120]
         return result
 class DictaphoneApp(App):
+        user_data_dir = StringProperty('')
     def __init__(self, **kwargs):
         super(DictaphoneApp, self).__init__(**kwargs)
         self.notes = []
