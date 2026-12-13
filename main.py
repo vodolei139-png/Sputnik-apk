@@ -374,9 +374,9 @@ class SimplePdf(object):
 
     def refresh_notes_ui(self, *args):
         try:
-            crash_write('BOOT', 'refresh_notes_ui stub called')
-        except Exception:
-            pass
+            self.refresh_notes_ui()
+        except Exception as e:
+            crash_write('BOOT', 'refresh_notes_ui skipped: ' + repr(e)[:120])
 
     def build(self):
         if self.reg is None:
