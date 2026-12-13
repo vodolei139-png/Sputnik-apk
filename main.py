@@ -7,6 +7,7 @@ import threading
 import zipfile
 import array
 
+
 from kivy.app import App
 from kivy.clock import Clock
 from kivy.uix.boxlayout import BoxLayout
@@ -19,6 +20,7 @@ from kivy.uix.popup import Popup
 from kivy.core.window import Window
 from kivy.graphics import (Color, Rectangle, PushMatrix, PopMatrix, Rotate,Translate)
 from kivy.properties import StringProperty
+
 
 FONT_REGULAR = 'fonts/Montserrat-Regular.ttf'
 FONT_BOLD = 'fonts/Montserrat-Bold.ttf'
@@ -36,11 +38,15 @@ def _crash_paths():
     except Exception:
         pass
     try:
-        paths.append('/sdcard/Download/Sputnik/' + CRASH_LOG_NAME)
+        if ANDROID:
+            env = globals().get('Environment')
+            if env is not None:
+                base = env.getExternalStoragePublicDirectory(
+                    env.DIRECTORY_DOWNLOADS).getPath()
+                paths.append(os.path.join(base, 'Sputnik', CRASH_LOG_NAME))
     except Exception:
         pass
     return paths
-
 def crash_write(tag, text):
     stamp = time.strftime('%Y-%m-%d %H:%M:%S')
     for p in _crash_paths():
@@ -59,6 +65,13 @@ def crash_tb(tag):
     except Exception:
         pass
 
+
+
+
+
+
+
+
 def _so_machine(path):
     """EM-код ELF-файла или None, если файл не ELF."""
     try:
@@ -70,6 +83,13 @@ def _so_machine(path):
         return struct.unpack('<H', head[18:20])[0]
     except Exception:
         return None
+
+
+
+
+
+
+
 
 def _quarantine_bad_sos():
     """Убирает .so-библиотеки чужой архитектуры (например, arm32 на arm64):
@@ -372,11 +392,6 @@ class SimplePdf(object):
 
 
 
-    def refresh_notes_ui(self, *args):
-        try:
-            self.refresh_notes_ui()
-        except Exception as e:
-            crash_write('BOOT', 'refresh_notes_ui skipped: ' + repr(e)[:120])
 
     def build(self):
         if self.reg is None:
@@ -546,17 +561,6 @@ def mini_build_pdf(notes, app_version, font_dir):
 
 
 crash_log_boot = crash_write('BOOT', 'imports kivy ok')
-from kivy.base import ExceptionHandler, ExceptionManager
-
-class _KivyCrashHandler(ExceptionHandler):
-    def handle_exception(self, inst):
-        try:
-            crash_write('KIVY', repr(inst)[:500])
-        except Exception:
-            pass
-        return ExceptionManager.PASS
-
-ExceptionManager.add_handler(_KivyCrashHandler())
 
 
 
@@ -577,7 +581,7 @@ try:
     OutputFormat = autoclass('android.media.MediaRecorder$OutputFormat')
     BuildVersion = autoclass('android.os.Build$VERSION')
     ContentValues = autoclass('android.content.ContentValues')
-    MediaStoreAudio = autoclass('android.provider.MediaStore$Audio$Media')
+    MediaStoreAudio = autoclass('android.provider.MediaStoreMedia')
     MediaExtractorCls = autoclass('android.media.MediaExtractor')
     MediaCodecCls = autoclass('android.media.MediaCodec')
     Environment = autoclass('android.os.Environment')
@@ -1413,6 +1417,7 @@ class DictaphoneApp(App):
         self._accel_listener = None
         self._sensor_manager = None
         self.current_tag = 'Все'
+        self.search_query = ''
         self._tag_buttons = []
         self._trans_busy = False
         self.is_paused = False
@@ -1439,7 +1444,6 @@ class DictaphoneApp(App):
             pass
         self.load_notes()
     def build(self):
-        crash_write('BOOT', 'build() start')
         Window.clearcolor = (1, 1, 1, 1)
         root = FloatLayout()
         content = BoxLayout(orientation='vertical', padding=10, spacing=8)
@@ -1634,6 +1638,53 @@ class DictaphoneApp(App):
             self.filter_row.add_widget(btn)
         for name in names:
             make_btn(name)
+    def refresh_notes_ui(self, search=None):
+        """Отрисовывает список заметок с учётом метки и поиска."""
+        try:
+            self.list_container.clear_widgets()
+        except Exception:
+            pass
+        if search is None:
+            try:
+                search = (self.search_query or '').strip().lower()
+            except Exception:
+                search = ''
+        tag = getattr(self, 'current_tag', 'Все')
+        shown = 0
+        for note in self.notes:
+            note_tag = note.get('tag') or DEFAULT_TAG
+            if tag != 'Все' and note_tag != tag:
+                continue
+            if search:
+                hay = ' '.join([
+                    note.get('text') or '',
+                    note.get('tag') or '',
+                    note.get('date') or '',
+                ]).lower()
+                if search not in hay:
+                    continue
+            item = NoteItem(
+                note=note,
+                index=shown,
+                on_play=self.play_note,
+                on_share=self.share_note,
+                on_pdf=self.export_note_pdf,
+                on_delete=self.delete_note,
+                on_edit=self.edit_note,
+                on_transcribe=self.transcribe_note,
+            )
+            self.list_container.add_widget(item)
+            shown += 1
+        if not shown:
+            self.list_container.add_widget(Label(
+                text='Заметок пока нет',
+                font_name=FONT_REGULAR,
+                font_size='14sp',
+                color=(0.4, 0.4, 0.4, 1),
+                size_hint_y=None,
+                height=40,
+            ))
+
     def start_parallax(self):
         """Включает параллакс: слушаем акселерометр, сдвигаем слои."""
         try:
