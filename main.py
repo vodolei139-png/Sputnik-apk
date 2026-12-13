@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 import os
 import json
 import time
@@ -27,7 +27,11 @@ FONT_BOLD = 'fonts/Montserrat-Bold.ttf'
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
 
 
+
+
 CRASH_LOG_NAME = 'sputnik_crash.txt'
+
+
 
 
 def _crash_paths():
@@ -38,15 +42,12 @@ def _crash_paths():
     except Exception:
         pass
     try:
-        if ANDROID:
-            env = globals().get('Environment')
-            if env is not None:
-                base = env.getExternalStoragePublicDirectory(
-                    env.DIRECTORY_DOWNLOADS).getPath()
-                paths.append(os.path.join(base, 'Sputnik', CRASH_LOG_NAME))
+        paths.append('/sdcard/Download/Sputnik/' + CRASH_LOG_NAME)
     except Exception:
         pass
     return paths
+
+
 def crash_write(tag, text):
     stamp = time.strftime('%Y-%m-%d %H:%M:%S')
     for p in _crash_paths():
@@ -66,12 +67,6 @@ def crash_tb(tag):
         pass
 
 
-
-
-
-
-
-
 def _so_machine(path):
     """EM-код ELF-файла или None, если файл не ELF."""
     try:
@@ -83,12 +78,6 @@ def _so_machine(path):
         return struct.unpack('<H', head[18:20])[0]
     except Exception:
         return None
-
-
-
-
-
-
 
 
 def _quarantine_bad_sos():
@@ -156,11 +145,23 @@ def _quarantine_bad_sos():
 
 
 
+
+
+
+
+
+
+
+
 # ============================================================
 # Мини-PDF на чистом Python: без fpdf2, fonttools, pillow.
 # Кириллица — через встроенный TTF-шрифт (Identity-H).
 # ============================================================
 import struct as _struct
+
+
+
+
 
 
 
@@ -176,8 +177,20 @@ MARGIN = 40.0
 
 
 
+
+
+
+
+
+
+
+
 class Ttf(object):
     """Минимальный разбор TTF: cmap (fmt 4/12), hmtx, head, hhea."""
+
+
+
+
 
 
 
@@ -221,6 +234,10 @@ class Ttf(object):
             self.ok = True
         except Exception:
             self.ok = False
+
+
+
+
 
 
 
@@ -282,6 +299,10 @@ class Ttf(object):
 
 
 
+
+
+
+
     def units_per_em(self):
         return _struct.unpack(
             '>H', self.data[self._head_off + 18:self._head_off + 20])[0] or 1000
@@ -289,8 +310,16 @@ class Ttf(object):
 
 
 
+
+
+
+
     def gid(self, ch):
         return self._cmap.get(ord(ch), 0)
+
+
+
+
 
 
 
@@ -306,9 +335,25 @@ class Ttf(object):
 
 
 
+
+
+
+
+
+
+
+
 def _n(v):
     s = ('%.2f' % float(v)).rstrip('0').rstrip('.')
     return s if s else '0'
+
+
+
+
+
+
+
+
 
 
 
@@ -329,11 +374,19 @@ class SimplePdf(object):
 
 
 
+
+
+
+
     def _page_break(self):
         if self.cur:
             self.pages.append(self.cur)
         self.cur = []
         self.y = PAGE_H - MARGIN
+
+
+
+
 
 
 
@@ -366,6 +419,10 @@ class SimplePdf(object):
 
 
 
+
+
+
+
     def _put(self, s, size, key):
         font = self.bold if key == 'bold' else self.reg
         if font is None:
@@ -381,14 +438,24 @@ class SimplePdf(object):
 
 
 
+
+
+
+
     def head(self, s, size):
         self._put(s, size, 'bold')
 
 
 
 
+
+
+
+
     def body(self, s, size):
         self._put(s, size, 'reg')
+
+
 
 
 
@@ -403,10 +470,18 @@ class SimplePdf(object):
 
 
 
+
+
+
+
         def add(body):
             n = len(order) + 1
             order.append(body)
             return n
+
+
+
+
 
 
 
@@ -507,6 +582,14 @@ class SimplePdf(object):
 
 
 
+
+
+
+
+
+
+
+
 def mini_build_pdf(notes, app_version, font_dir):
     """Собирает PDF заметок. Возвращает (bytes, note) — note для статуса."""
     import os as _os
@@ -560,7 +643,36 @@ def mini_build_pdf(notes, app_version, font_dir):
 
 
 
+
+
+
+
+
+
+
+
 crash_log_boot = crash_write('BOOT', 'imports kivy ok')
+from kivy.base import ExceptionHandler, ExceptionManager
+
+
+class _KivyCrashHandler(ExceptionHandler):
+    def handle_exception(self, inst):
+        try:
+            crash_write('KIVY', repr(inst)[:500])
+        except Exception:
+            pass
+        return ExceptionManager.PASS
+
+
+ExceptionManager.add_handler(_KivyCrashHandler())
+
+
+
+
+
+
+
+
 
 
 
@@ -577,11 +689,10 @@ try:
     ANDROID = True
     MediaRecorder = autoclass('android.media.MediaRecorder')
     AudioSource = autoclass('android.media.MediaRecorder$AudioSource')
-    AudioEncoder = autoclass('android.media.MediaRecorder$AudioEncoder')
     OutputFormat = autoclass('android.media.MediaRecorder$OutputFormat')
-    BuildVersion = autoclass('android.os.Build$VERSION')
+    AudioEncoder = autoclass('android.media.MediaRecorder$AudioEncoder')
     ContentValues = autoclass('android.content.ContentValues')
-    MediaStoreAudio = autoclass('android.provider.MediaStoreMedia')
+    MediaStoreAudio = autoclass('android.provider.MediaStore$Audio$Media')
     MediaExtractorCls = autoclass('android.media.MediaExtractor')
     MediaCodecCls = autoclass('android.media.MediaCodec')
     Environment = autoclass('android.os.Environment')
@@ -612,9 +723,25 @@ try:
 
 
 
+
+
+
+
+
+
+
+
         @java_method('(Landroid/hardware/Sensor;I)V')
         def onAccuracyChanged(self, sensor, accuracy):
             pass
+
+
+
+
+
+
+
+
 
 
 
@@ -643,6 +770,14 @@ crash_write('BOOT', 'android block done, ANDROID={}'.format(ANDROID))
 
 
 
+
+
+
+
+
+
+
+
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
@@ -650,6 +785,14 @@ NOTES_BAK = 'notes_backup.json'
 APP_VERSION = '1.12.8'
 LONG_TAP_SEC = 0.8
 DEFAULT_TAG = 'Без темы'
+
+
+
+
+
+
+
+
 
 
 
@@ -680,6 +823,14 @@ def tag_color(tag):
 
 
 
+
+
+
+
+
+
+
+
 def all_tags(notes):
     tags = []
     for n in notes:
@@ -695,10 +846,26 @@ def all_tags(notes):
 
 
 
+
+
+
+
+
+
+
+
 def with_bg(widget, rgba):
     with widget.canvas.before:
         widget._bg = Color(*rgba)
         widget._bg_rect = Rectangle(pos=widget.pos, size=widget.size)
+
+
+
+
+
+
+
+
 
 
 
@@ -793,10 +960,26 @@ class WatermarkLabel(Label):
 
 
 
+
+
+
+
+
+
+
+
     def _sync_rot(self, *args):
         self._rot.origin = self.center
         self._rot.axis = (0, 0, 1)
         self._rot.angle = self._angle
+
+
+
+
+
+
+
+
 
 
 
@@ -819,6 +1002,14 @@ class LongTapArea(BoxLayout):
                       on_touch_up=self._on_cancel)
         except Exception as e:
             print('LongTapArea init failed:', e)
+
+
+
+
+
+
+
+
 
 
 
@@ -1001,7 +1192,25 @@ class NoteItem(BoxLayout):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 def read_stream_size(src):
+
+
     try:
         return len(bytes(src.readAllBytes()))
     except Exception:
@@ -1029,6 +1238,16 @@ def build_pdf(notes):
 
 
 
+
+
+
+
+
+
+
+
+
+
 # ============================================================
 # Офлайн-расшифровка: vosk-android (Java-библиотека) через pyjnius.
 # Модель (vosk-model-small-ru-0.22, ~45 МБ) скачивается workflow при
@@ -1043,6 +1262,10 @@ _vosk_classes = None
 
 
 
+
+
+
+
 def _vosk_cls():
     """Ленивые классы vosk — грузятся только при первом вызове."""
     global _vosk_classes
@@ -1052,6 +1275,10 @@ def _vosk_cls():
             'Recognizer': autoclass('com.alphacephei.vosk.Recognizer'),
         }
     return _vosk_classes
+
+
+
+
 
 
 
@@ -1080,6 +1307,10 @@ def ensure_model_unpacked(user_data_dir):
         # архив без внутренней папки — модель лежит прямо в каталоге
         return user_data_dir
     raise Exception('модель распакована, но папка conf не найдена')
+
+
+
+
 
 
 
@@ -1207,6 +1438,10 @@ def decode_audio(source_path, errors):
 
 
 
+
+
+
+
 def resample_to_16k_mono(pcm, sr, ch):
     """Приводит PCM к моно 16 кГц (линейная интерполяция)."""
     a = array.array('h')
@@ -1235,6 +1470,8 @@ def resample_to_16k_mono(pcm, sr, ch):
     return out.tobytes()
 
 
+
+
 def _vosk_model_if_loaded(model_dir):
     """Возвращает уже загруженную модель или создаёт её один раз."""
     global _vosk_model
@@ -1242,6 +1479,8 @@ def _vosk_model_if_loaded(model_dir):
     if _vosk_model is None:
         _vosk_model = cls['Model'](model_dir)
     return _vosk_model
+
+
 
 
 def transcribe_pcm(model_dir, pcm, errors):
@@ -1277,6 +1516,10 @@ def transcribe_pcm(model_dir, pcm, errors):
         except Exception:
             pass
     return ' '.join(words).strip()
+
+
+
+
 
 
 
@@ -1417,7 +1660,6 @@ class DictaphoneApp(App):
         self._accel_listener = None
         self._sensor_manager = None
         self.current_tag = 'Все'
-        self.search_query = ''
         self._tag_buttons = []
         self._trans_busy = False
         self.is_paused = False
@@ -1444,6 +1686,7 @@ class DictaphoneApp(App):
             pass
         self.load_notes()
     def build(self):
+        crash_write('BOOT', 'build() start')
         Window.clearcolor = (1, 1, 1, 1)
         root = FloatLayout()
         content = BoxLayout(orientation='vertical', padding=10, spacing=8)
@@ -1459,6 +1702,10 @@ class DictaphoneApp(App):
         ))
         root.add_widget(wm_center)
         self.wm_trans = getattr(wm_center, '_trans', None)
+
+
+
+
 
 
 
@@ -1562,6 +1809,8 @@ class DictaphoneApp(App):
         content.add_widget(btn_row2)
 
 
+
+
         content.add_widget(Label(
             text='Записи: Music/Sputnik (общедоступная папка)',
             font_name=FONT_REGULAR,
@@ -1611,6 +1860,49 @@ class DictaphoneApp(App):
                 self.show_status('Разрешения: ' + str(e))
             self.start_parallax()
         return root
+    def refresh_notes_ui(self, *args, **kwargs):
+        """Пересобирает список карточек заметок с учётом метки и поиска."""
+        try:
+            search = kwargs.get('search')
+            if search is None:
+                search = getattr(self, 'search_query', '')
+            if not search and getattr(self, 'txt_search', None) is not None:
+                try:
+                    search = (self.txt_search.text or '').strip().lower()
+                except Exception:
+                    search = ''
+            self.list_container.clear_widgets()
+            notes = list(getattr(self, 'notes', []))
+            tag = getattr(self, 'current_tag', 'Все')
+            if tag and tag != 'Все':
+                notes = [n for n in notes if (n.get('tag') or DEFAULT_TAG) == tag]
+            if search:
+                notes = [n for n in notes if
+                         search in str(n.get('text', '')).lower() or
+                         search in str(n.get('tag', '')).lower()]
+            if not notes:
+                self.list_container.add_widget(Label(
+                    text='Заметок пока нет',
+                    font_name=FONT_REGULAR,
+                    color=(0.4, 0.4, 0.45, 1),
+                    size_hint_y=None,
+                    height=40,
+                ))
+                return
+            for idx, note in enumerate(notes):
+                self.list_container.add_widget(NoteItem(
+                    note, idx,
+                    on_play=self.play_note,
+                    on_share=self.share_note,
+                    on_pdf=self.export_note_pdf,
+                    on_delete=self.delete_note,
+                    on_edit=self.edit_note,
+                    on_transcribe=self.transcribe_note,
+                ))
+            crash_write('BOOT', 'notes list rebuilt: {}'.format(len(notes)))
+        except Exception:
+            crash_tb('NOTES-UI')
+
     def refresh_filter_ui(self):
         """Строит строку кнопок меток: Все + существующие метки."""
         self.filter_row.clear_widgets()
@@ -1638,53 +1930,6 @@ class DictaphoneApp(App):
             self.filter_row.add_widget(btn)
         for name in names:
             make_btn(name)
-    def refresh_notes_ui(self, search=None):
-        """Отрисовывает список заметок с учётом метки и поиска."""
-        try:
-            self.list_container.clear_widgets()
-        except Exception:
-            pass
-        if search is None:
-            try:
-                search = (self.search_query or '').strip().lower()
-            except Exception:
-                search = ''
-        tag = getattr(self, 'current_tag', 'Все')
-        shown = 0
-        for note in self.notes:
-            note_tag = note.get('tag') or DEFAULT_TAG
-            if tag != 'Все' and note_tag != tag:
-                continue
-            if search:
-                hay = ' '.join([
-                    note.get('text') or '',
-                    note.get('tag') or '',
-                    note.get('date') or '',
-                ]).lower()
-                if search not in hay:
-                    continue
-            item = NoteItem(
-                note=note,
-                index=shown,
-                on_play=self.play_note,
-                on_share=self.share_note,
-                on_pdf=self.export_note_pdf,
-                on_delete=self.delete_note,
-                on_edit=self.edit_note,
-                on_transcribe=self.transcribe_note,
-            )
-            self.list_container.add_widget(item)
-            shown += 1
-        if not shown:
-            self.list_container.add_widget(Label(
-                text='Заметок пока нет',
-                font_name=FONT_REGULAR,
-                font_size='14sp',
-                color=(0.4, 0.4, 0.4, 1),
-                size_hint_y=None,
-                height=40,
-            ))
-
     def start_parallax(self):
         """Включает параллакс: слушаем акселерометр, сдвигаем слои."""
         try:
@@ -1948,6 +2193,8 @@ class DictaphoneApp(App):
             self.timer_event = None
 
 
+
+
     def tick_timer(self, dt):
         if self.is_paused:
             m = int(self.rec_accum)
@@ -1956,6 +2203,8 @@ class DictaphoneApp(App):
         elapsed = int(self.rec_accum + (time.time() - self.rec_start))
         self.lbl_status.text = 'Идёт запись: {:02d}:{:02d} • слов: {}'.format(
             elapsed // 60, elapsed % 60, self._rt_words)
+
+
 
 
     def toggle_recording(self, *args):
@@ -1991,6 +2240,8 @@ class DictaphoneApp(App):
             self.btn_pause.text = 'ПАУЗА'
             self.btn_pause.set_base((0.5, 0.5, 0.55, 1))
             self.show_status('Запись продолжается')
+
+
 
 
     def start_recording(self):
@@ -2032,6 +2283,8 @@ class DictaphoneApp(App):
             self.show_status('Ошибка записи: ' + str(e))
 
 
+
+
     def stop_recording(self):
         rt_text = self._rt_stop_collect()
         try:
@@ -2049,6 +2302,8 @@ class DictaphoneApp(App):
             self.stop_timer()
             self.is_recording = False
             self.is_paused = False
+
+
             self.recorder = None
             self.btn_record.text = 'НАЧАТЬ ЗАПИСЬ'
             self.btn_record.set_base((0.85, 0.2, 0.2, 1))
@@ -2348,6 +2603,8 @@ class DictaphoneApp(App):
             self.show_status('Не запустить поток расшифровки: ' + str(e)[:100])
 
 
+
+
     def _transcribe_audio_path(self, note):
         """Путь к аудио заметки: приватный файл или копия из uri."""
         path = note.get('path', '')
@@ -2376,6 +2633,8 @@ class DictaphoneApp(App):
             except Exception as e:
                 print('transcribe uri read failed:', e)
         return None
+
+
 
 
     def _transcribe_worker(self, note, path):
@@ -2427,6 +2686,8 @@ class DictaphoneApp(App):
         self.refresh_notes_ui()
 
 
+
+
     def backup_notes(self, *args):
         """Кладёт копию заметок в Download/Sputnik с датой в имени."""
         try:
@@ -2474,6 +2735,8 @@ class DictaphoneApp(App):
             self.show_status('Бэкап не удался: ' + str(e)[:120])
 
 
+
+
     def _rt_start(self):
         """Параллельное распознавание с микрофона (vosk, офлайн)."""
         try:
@@ -2487,6 +2750,8 @@ class DictaphoneApp(App):
             self._rt_thread.start()
         except Exception as e:
             print('realtime start failed:', e)
+
+
 
 
     def _rt_worker(self):
@@ -2553,6 +2818,8 @@ class DictaphoneApp(App):
                     pass
 
 
+
+
     def _rt_consume(self, rec):
         try:
             j = json.loads(str(rec.getResult()))
@@ -2572,6 +2839,8 @@ class DictaphoneApp(App):
         self._rt_words = words
 
 
+
+
     def _rt_stop_collect(self):
         """Останавливает живое распознавание, возвращает накопленный текст."""
         self._rt_stop_flag = True
@@ -2589,12 +2858,16 @@ class DictaphoneApp(App):
         return text
 
 
+
+
     def _status_async(self, text):
         """Обновить статус из фонового потока безопасно."""
         try:
             Clock.schedule_once(lambda dt, t=text: self.show_status(t), 0)
         except Exception:
             self.show_status(text)
+
+
 
 
     def load_notes(self):
@@ -2627,6 +2900,8 @@ class DictaphoneApp(App):
                 n['tag'] = DEFAULT_TAG
 
 
+
+
     def save_notes(self):
         try:
             if not os.path.isdir(self.user_data_dir):
@@ -2645,9 +2920,15 @@ class DictaphoneApp(App):
             print('save_notes error:', e)
 
 
+
+
     def show_status(self, text):
         self.lbl_status.text = text
         print('[STATUS]', text)
+
+
+
+
 
 
 
@@ -2663,7 +2944,15 @@ def _crash_hook(t, v, tb):
 
 
 
+
+
+
+
 sys.excepthook = _crash_hook
+
+
+
+
 
 
 
