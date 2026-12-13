@@ -7,7 +7,6 @@ import threading
 import zipfile
 import array
 
-
 from kivy.app import App
 from kivy.clock import Clock
 from kivy.uix.boxlayout import BoxLayout
@@ -373,6 +372,11 @@ class SimplePdf(object):
 
 
 
+    def refresh_notes_ui(self, *args):
+        try:
+            crash_write('BOOT', 'refresh_notes_ui stub called')
+        except Exception:
+            pass
 
     def build(self):
         if self.reg is None:
