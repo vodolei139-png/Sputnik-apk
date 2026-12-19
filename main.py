@@ -2754,18 +2754,11 @@ class DictaphoneApp(App):
 
 
 
-    def _rt_worker(self):
-        try:
-            from jnius import autoclass
-try:
-    from jnius import jarray
-except ImportError:
-    jarray = None 
-        except Exception as e:
-            self._rt_error = 'jnius: ' + str(e)[:80]
-            return
-        rec = None
-        audio = None
+     def _rt_worker(self):
+        # строки метода сразу, без try/except про jarray
+        ...
+            buf = array.array('h', [0] * 1600)
+            n = int(audio.read(buf, 0, 1600))
         try:
             model_dir = ensure_model_unpacked(self.user_data_dir)
             cls = _vosk_cls()
