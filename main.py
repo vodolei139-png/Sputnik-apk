@@ -2756,7 +2756,11 @@ class DictaphoneApp(App):
 
     def _rt_worker(self):
         try:
-            from jnius import jarray
+            from jnius import autoclass
+try:
+    from jnius import jarray
+except ImportError:
+    jarray = None 
         except Exception as e:
             self._rt_error = 'jnius: ' + str(e)[:80]
             return
