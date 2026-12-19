@@ -2750,15 +2750,9 @@ class DictaphoneApp(App):
             self._rt_thread.start()
         except Exception as e:
             print('realtime start failed:', e)
-
-
-
-
-     def _rt_worker(self):
-        # строки метода сразу, без try/except про jarray
-        ...
-            buf = array.array('h', [0] * 1600)
-            n = int(audio.read(buf, 0, 1600))
+    def _rt_worker(self):
+        rec = None
+        audio = None
         try:
             model_dir = ensure_model_unpacked(self.user_data_dir)
             cls = _vosk_cls()
@@ -2776,7 +2770,7 @@ class DictaphoneApp(App):
                 int(AudioFormatCls.ENCODING_PCM_16BIT),
                 max(min_buf * 4, 16000))
             audio.startRecording()
-            buf = jarray.zeros(1600, 'h')
+            buf = array.array('h', [0] * 1600)
             while not self._rt_stop_flag:
                 if self._rt_paused:
                     time.sleep(0.05)
@@ -2813,10 +2807,6 @@ class DictaphoneApp(App):
                     audio.release()
                 except Exception:
                     pass
-
-
-
-
     def _rt_consume(self, rec):
         try:
             j = json.loads(str(rec.getResult()))
@@ -2834,10 +2824,6 @@ class DictaphoneApp(App):
         except Exception:
             pass
         self._rt_words = words
-
-
-
-
     def _rt_stop_collect(self):
         """Останавливает живое распознавание, возвращает накопленный текст."""
         self._rt_stop_flag = True
