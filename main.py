@@ -707,6 +707,7 @@ try:
     PythonActivity = autoclass('org.kivy.android.PythonActivity')
     AudioRecordCls = autoclass('android.media.AudioRecord')
     AudioFormatCls = autoclass('android.media.AudioFormat')
+    BuildVersion = autoclass('android.os.Build$VERSION')
     class AccelListener(PythonJavaClass):
         """Слушатель акселерометра: пишет наклон в приложение."""
         __javainterfaces__ = ['android/hardware/SensorEventListener']
