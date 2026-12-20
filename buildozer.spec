@@ -22,6 +22,8 @@ android.api = 34
 android.minapi = 24
 android.archs = arm64-v8a
 android.allow_backup = True
+android.accept_sdk_license = True
+android.update_sdk = True
 
 log_level = 2
 warn_on_root = 1
