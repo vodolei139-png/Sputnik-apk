@@ -666,21 +666,6 @@ class _KivyCrashHandler(ExceptionHandler):
 
 ExceptionManager.add_handler(_KivyCrashHandler())
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 ANDROID = False
 ANDROID_ERR = ''
 try:
@@ -764,43 +749,13 @@ except Exception as e:
     ANDROID_ERR = str(e)
 crash_write('BOOT', 'android block done, ANDROID={}'.format(ANDROID))
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
 NOTES_BAK = 'notes_backup.json'
-APP_VERSION = '1.12.8'
+APP_VERSION = '1.12.9'
 LONG_TAP_SEC = 0.8
 DEFAULT_TAG = 'Без темы'
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 TAG_COLORS = [
     (0.4, 0.7, 1.0, 1),
