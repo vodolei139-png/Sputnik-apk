@@ -1,30 +1,3 @@
-      - name: Build APK
-        run: |
-          yes | buildozer android debug || true
-
-          BG=$(ls .buildozer/android/platform/build-arm64-v8a/dists/*/build.gradle 2>/dev/null | head -1)
-          if [ -z "$BG" ]; then
-            echo "WARNING: dist build.gradle not found"
-          elif grep -q alphacephei "$BG"; then
-            echo "vosk already present in build.gradle"
-          else
-            echo "vosk MISSING from build.gradle - patching it in"
-            python3 - <<'PYEOF'
-import glob, re
-p = glob.glob('.buildozer/android/platform/build-arm64-v8a/dists/*/build.gradle')[0]
-s = open(p).read()
-s = re.sub(r'(dependencies\s*\{)',
-  "\\1\n    implementation 'com.alphacephei:vosk-android:0.3.47'\n    implementation 'net.java.dev.jna:jna:5.13.0@aar'",
-  s, count=1)
-if 'mavenCentral' not in s:
-    s = re.sub(r'(repositories\s*\{)', "\\1\n    mavenCentral()", s, count=1)
-open(p, 'w').write(s)
-print('patched:', p)
-PYEOF
-            grep -A3 "dependencies {" "$BG"
-          fi
-
-          yes | buildozer android debug
 name: Build APK
 
 on:
@@ -54,10 +27,11 @@ jobs:
         run: |
           pip install --upgrade pip
           pip install buildozer==1.5.0 cython
+
       - name: Install build dependencies
         run: |
-         sudo apt-get update
-         sudo apt-get install -y libltdl-dev
+          sudo apt-get update
+          sudo apt-get install -y libltdl-dev
 
       - name: Cache buildozer
         uses: actions/cache@v4
@@ -73,22 +47,41 @@ jobs:
         run: |
           rm -rf ~/.buildozer/android/platform/build-arm64-v8a/dists
           echo "dists removed - gradle files will be regenerated with vosk dependency"
-     
+
       - name: Install SDK components
         run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;34.0.0" "platforms;android-34" || true
-
+          yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "build-tools;34.0.0" "platforms;android-34" || true
 
       - name: Build APK
         run: |
+          yes | buildozer android debug || true
+
+          python3 - <<'PYEOF'
+import glob, re
+paths = glob.glob('.buildozer/android/platform/build-arm64-v8a/dists/*/build.gradle')
+if not paths:
+    print('WARNING: dist build.gradle not found')
+else:
+    p = paths[0]
+    s = open(p).read()
+    if 'alphacephei' in s:
+        print('vosk already present in build.gradle')
+    else:
+        print('vosk MISSING from build.gradle - patching it in')
+        s = re.sub(r'(dependencies\s*\{)',
+          "\\1\n    implementation 'com.alphacephei:vosk-android:0.3.47'\n    implementation 'net.java.dev.jna:jna:5.13.0@aar'",
+          s, count=1)
+        if 'mavenCentral' not in s:
+            s = re.sub(r'(repositories\s*\{)', "\\1\n        mavenCentral()", s, count=1)
+        open(p, 'w').write(s)
+        print('patched:', p)
+PYEOF
           yes | buildozer android debug
 
       - name: Verify vosk classes inside APK
         run: |
-          APK=$(ls bin/*.apk | head -n1)
-          echo "Checking $APK"
-          mkdir -p /tmp/apkcheck && cd /tmp/apkcheck
-          unzip -o "$GITHUB_WORKSPACE/$APK" 'classes*.dex' || true
+          rm -rf /tmp/apkcheck && mkdir -p /tmp/apkcheck && cd /tmp/apkcheck
+          unzip -o ${{ github.workspace }}/bin/*.apk 'classes*.dex' || true
           if grep -l alphacephei classes*.dex; then
             echo "vosk classes OK"
           else
