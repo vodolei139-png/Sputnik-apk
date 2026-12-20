@@ -1,3 +1,30 @@
+      - name: Build APK
+        run: |
+          yes | buildozer android debug || true
+
+          BG=$(ls .buildozer/android/platform/build-arm64-v8a/dists/*/build.gradle 2>/dev/null | head -1)
+          if [ -z "$BG" ]; then
+            echo "WARNING: dist build.gradle not found"
+          elif grep -q alphacephei "$BG"; then
+            echo "vosk already present in build.gradle"
+          else
+            echo "vosk MISSING from build.gradle - patching it in"
+            python3 - <<'PYEOF'
+import glob, re
+p = glob.glob('.buildozer/android/platform/build-arm64-v8a/dists/*/build.gradle')[0]
+s = open(p).read()
+s = re.sub(r'(dependencies\s*\{)',
+  "\\1\n    implementation 'com.alphacephei:vosk-android:0.3.47'\n    implementation 'net.java.dev.jna:jna:5.13.0@aar'",
+  s, count=1)
+if 'mavenCentral' not in s:
+    s = re.sub(r'(repositories\s*\{)', "\\1\n    mavenCentral()", s, count=1)
+open(p, 'w').write(s)
+print('patched:', p)
+PYEOF
+            grep -A3 "dependencies {" "$BG"
+          fi
+
+          yes | buildozer android debug
 name: Build APK
 
 on:
