@@ -1,0 +1,63 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install buildozer and cython
+        run: |
+          pip install --upgrade pip
+          pip install buildozer cython
+
+      - name: Cache buildozer
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.buildozer/android/platform/android-ndk*
+            ~/.buildozer/android/platform/android-sdk*
+            ~/.buildozer/android/platform/build-arm64-v8a/bootstrap_builds
+            ~/.buildozer/android/platform/build-arm64-v8a/other_builds
+          key: buildozer-arm64-v8a-${{ hashFiles('buildozer.spec') }}
+
+      - name: Force dist rebuild so gradle deps apply
+        run: |
+          rm -rf ~/.buildozer/android/platform/build-arm64-v8a/dists
+          echo "dists removed - gradle files will be regenerated with vosk dependency"
+
+      - name: Build APK
+        run: |
+          yes | buildozer android debug || true
+          yes | buildozer android debug
+
+      - name: Verify vosk classes inside APK
+        run: |
+          APK=$(ls bin/*.apk | head -n1)
+          echo "Checking $APK"
+          mkdir -p /tmp/apkcheck && cd /tmp/apkcheck
+          unzip -o "$GITHUB_WORKSPACE/$APK" 'classes*.dex' || true
+          if grep -l alphacephei classes*.dex; then
+            echo "vosk classes OK"
+          else
+            echo "ERROR: vosk classes missing from APK"
+            exit 1
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sputnik-apk
+          path: bin/*.apk
+          if-no-files-found: error
