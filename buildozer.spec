@@ -19,6 +19,7 @@ android.permissions = RECORD_AUDIO
 android.gradle_dependencies = com.alphacephei:vosk-android:0.3.47
 android.gradle_repositories = mavenCentral
 android.api = 34
+android.build_tools_version = 34.0.0
 android.minapi = 24
 android.archs = arm64-v8a
 android.allow_backup = True
