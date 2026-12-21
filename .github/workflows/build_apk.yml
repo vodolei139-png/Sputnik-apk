@@ -66,7 +66,9 @@ jobs:
           
       - name: Verify vosk classes inside APK
         run: |
-          APK=$(ls dist/*.apk)
+          APK=$(ls bin/*.apk dist/*.apk 2>/dev/null | head -n1)
+          if [ -z "$APK" ]; then echo "NO APK PRODUCED"; exit 1; fi
+          echo "APK: $APK"
           mkdir -p /tmp/apkcheck && unzip -o -q "$APK" "classes*.dex" -d /tmp/apkcheck
           if grep -q "alphacephei" /tmp/apkcheck/classes*.dex; then
             echo "VOSK CLASSES IN APK: OK"
