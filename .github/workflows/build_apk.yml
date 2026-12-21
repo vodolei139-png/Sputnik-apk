@@ -86,25 +86,14 @@ jobs:
           PYEOF
           yes | buildozer android debug
 
-      - name: Verify vosk inside APK
+      - name: Verify vosk classes inside APK
         run: |
-          echo "=== vosk entries in APK (native libs) ==="
-          unzip -l bin/*.apk | grep -i vosk || echo "NO vosk entries in APK"
-          echo "=== dex check: kivy control ==="
-          rm -rf /tmp/apkcheck && mkdir -p /tmp/apkcheck && cd /tmp/apkcheck
-          unzip -o ${{ github.workspace }}/bin/*.apk 'classes*.dex' || true
-          grep -l kivy classes*.dex && echo "control OK: kivy found in dex" || echo "control FAILED: kivy not in dex"
-          echo "=== vosk in dex ==="
-          grep -l -e vosk -e alphacephei classes*.dex && echo "vosk FOUND in dex" || echo "vosk NOT in dex"
-          echo "=== dist build.gradle ==="
-          grep -rn alphacephei ${{ github.workspace }}/.buildozer/android/platform/build-arm64-v8a/dists/*/build.gradle || echo "alphacephei NOT in dist build.gradle"
-          echo "=== all APK libs ==="
-          unzip -l bin/*.apk | grep "lib/arm64-v8a" || echo "no native libs listed"
-          if grep -l -e vosk -e alphacephei classes*.dex; then
-            echo "vosk classes OK"
+          APK=$(ls dist/*.apk)
+          mkdir -p /tmp/apkcheck && unzip -o -q "$APK" "classes*.dex" -d /tmp/apkcheck
+          if grep -q "alphacephei" /tmp/apkcheck/classes*.dex; then
+            echo "VOSK CLASSES IN APK: OK"
           else
-            echo "ERROR: vosk classes missing from APK"
-            exit 1
+            echo "VOSK CLASSES MISSING FROM DEX"; exit 1
           fi
 
       - name: Upload APK artifact
