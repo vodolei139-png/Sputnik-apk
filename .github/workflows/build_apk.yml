@@ -62,8 +62,19 @@ jobs:
           yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "build-tools;34.0.0" "platforms;android-34" || true
 
       - name: Build APK
-        run: yes | buildozer android debug
-          
+        run: |
+          yes | buildozer android debug
+          DIST=$(find .buildozer/android/platform -path '*dists*' -name build.gradle -printf '%h\n' | head -n1)
+          echo "DIST: $DIST"
+          if ! grep -q "alphacephei" "$DIST/build.gradle"; then
+            echo "vosk NOT in build.gradle - patching it in"
+            printf "\ndependencies {\n    implementation 'com.alphacephei:vosk-android:0.3.47'\n    implementation 'net.java.dev.jna:jna:5.13.0@aar'\n}\n" >> "$DIST/build.gradle"
+          else
+            echo "vosk already in build.gradle"
+          fi
+          (cd "$DIST" && ./gradlew clean assembleDebug --no-daemon)
+          find "$DIST" -name '*.apk' -exec cp -v {} "$PWD/bin/" \;
+
       - name: Verify vosk classes inside APK
         run: |
           APK=$(ls bin/*.apk dist/*.apk 2>/dev/null | head -n1)
