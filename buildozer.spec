@@ -9,6 +9,7 @@ version.filename = %(source.dir)s/main.py
 version.regex = APP_VERSION = ['"]([^'"]*)['"]
 icon.filename = %(source.dir)s/icon.png
 presplash.filename = %(source.dir)s/presplash.png
+sdl2.version = 2.26.5
 
 #android.skip_update = True
 p4a.branch = develop
