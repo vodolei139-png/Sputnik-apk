@@ -62,8 +62,7 @@ jobs:
           yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "build-tools;34.0.0" "platforms;android-34" || true
 
       - name: Build APK
-        run: |
-          yes | buildozer android debug
+        run: yes | buildozer android debug
           
       - name: Verify vosk classes inside APK
         run: |
