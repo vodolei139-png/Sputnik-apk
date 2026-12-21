@@ -14,6 +14,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Fetch vosk model into assets
+        run: |
+          mkdir -p assets
+          curl -L -o /tmp/model.zip https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip
+          unzip -q /tmp/model.zip -d /tmp/model
+          cp -r /tmp/model/vosk-model-small-ru-0.22 assets/
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
