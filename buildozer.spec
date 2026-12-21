@@ -12,7 +12,7 @@ presplash.filename = %(source.dir)s/presplash.png
 sdl2.version = 2.26.5
 
 #android.skip_update = True
-p4a.branch = 2024.10.14
+p4a.branch = v2026.05.09
 requirements = python3==3.11.9,hostpython3==3.11.9,kivy,pyjnius
 orientation = portrait
 fullscreen = 0
