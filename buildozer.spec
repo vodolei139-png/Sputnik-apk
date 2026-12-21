@@ -17,7 +17,7 @@ requirements = python3==3.11.9,hostpython3==3.11.9,kivy,pyjnius
 orientation = portrait
 fullscreen = 0
 android.permissions = RECORD_AUDIO
-android.gradle_dependencies = com.alphacephei:vosk-android:0.3.47
+android.gradle_dependencies = com.alphacephei:vosk-android:0.3.47,net.java.dev.jna:jna:5.13.0@aar
 android.gradle_repositories = mavenCentral
 android.api = 34
 android.build_tools_version = 34.0.0
