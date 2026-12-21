@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -104,3 +107,17 @@ jobs:
           name: sputnik-apk
           path: bin/*.apk
           if-no-files-found: error
+      - name: Read app version
+        id: ver
+        run: echo "version=$(grep -oP "APP_VERSION\s*=\s*'\K[^']+" main.py)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-v${{ steps.ver.outputs.version }}
+          name: Sputnik build v${{ steps.ver.outputs.version }}
+          body: |
+            Автосборка из коммита ${{ github.sha }}
+            Сборка #${{ github.run_number }}
+          files: dist/*.apk
+
