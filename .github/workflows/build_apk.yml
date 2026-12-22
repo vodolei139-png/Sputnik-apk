@@ -51,6 +51,11 @@ jobs:
             ~/.buildozer/android/platform/build-arm64-v8a/bootstrap_builds
             ~/.buildozer/android/platform/build-arm64-v8a/other_builds
           key: buildozer-arm64-v8a-${{ hashFiles('buildozer.spec') }}
+      - name: Cache gradle
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches
+          key: gradle-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
 
       - name: Force dist rebuild so gradle deps apply
         run: |
@@ -72,7 +77,13 @@ jobs:
           else
             echo "vosk already in build.gradle"
           fi
-          (cd "$DIST" && ./gradlew clean assembleDebug --no-daemon)
+                    for i in 1 2 3; do
+            (cd "$DIST" && ./gradlew clean assembleDebug --no-daemon) && break
+            echo "gradle attempt $i failed - waiting 30s and retrying"
+            sleep 30
+          done
+
+       (cd "$DIST" && ./gradlew clean assembleDebug --no-daemon)
           find "$DIST" -name '*.apk' -exec cp -v {} "$PWD/bin/" \;
 
       - name: Verify vosk classes inside APK
