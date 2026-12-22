@@ -69,9 +69,16 @@ jobs:
       - name: Build APK
         run: |
           yes | buildozer android debug || true
-          DIST=$(find .buildozer/android/platform -path '*dists*' -name build.gradle -printf '%h\n' | head -n1)
+          echo "=== APK from buildozer ==="
+          ls -la bin/ || true
+          mkdir -p /tmp/chk && unzip -o -q bin/sputnik*.apk "classes*.dex" -d /tmp/chk 2>/dev/null || true
+          if grep -q "alphacephei" /tmp/chk/classes*.dex 2>/dev/null; then
+            echo "VOSK ALREADY INSIDE buildozer APK - skipping patch"
+            exit 0
+          fi
+          DIST=$(find .buildozer/android/platform -maxdepth 5 -name gradlew -printf '%h\n' | head -n1)
           echo "DIST: $DIST"
-          if [ -z "$DIST" ]; then echo "DIST build.gradle NOT FOUND"; exit 1; fi
+          if [ -z "$DIST" ]; then echo "DIST gradlew NOT FOUND"; exit 1; fi
           if grep -q "alphacephei" "$DIST/build.gradle"; then
             echo "vosk already in build.gradle"
           else
@@ -82,7 +89,7 @@ jobs:
           for i in 1 2 3; do
             echo "=== gradle attempt $i ==="
             (cd "$DIST" && ./gradlew clean assembleDebug --no-daemon) && OK=1 && break
-            echo "gradle attempt $i failed - waiting 30s and retrying"
+            echo "gradle attempt $i failed - waiting 30s"
             sleep 30
           done
           if [ "$OK" -ne 1 ]; then echo "GRADLE FAILED AFTER 3 ATTEMPTS"; exit 1; fi
