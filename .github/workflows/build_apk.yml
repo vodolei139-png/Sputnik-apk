@@ -96,10 +96,12 @@ jobs:
           done
           if [ "$OK" -ne 1 ]; then echo "GRADLE FAILED AFTER 3 ATTEMPTS"; exit 1; fi
           find "$DIST" -name '*.apk' -exec cp -v {} "$PWD/bin/" \;
+          rm -f bin/sputnik-1.12.*.apk
+          ls -la bin/
 
       - name: Verify vosk classes inside APK
         run: |
-          APK=$(ls bin/*.apk dist/*.apk 2>/dev/null | head -n1)
+          APK=$(ls -t bin/*.apk dist/*.apk 2>/dev/null | head -n1)
           if [ -z "$APK" ]; then echo "NO APK PRODUCED"; exit 1; fi
           echo "APK: $APK"
           mkdir -p /tmp/apkcheck && unzip -o -q "$APK" "classes*.dex" -d /tmp/apkcheck
