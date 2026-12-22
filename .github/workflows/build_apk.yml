@@ -71,15 +71,14 @@ jobs:
           yes | buildozer android debug || true
           echo "=== APK from buildozer ==="
           ls -la bin/ || true
-          find .buildozer -name gradlew 2>/dev/null | while read -r p; do echo "GRADLEW: $p"; done
-          rm -f .buildozer/android/platform/build-arm64-v8a/build/bootstrap_builds/sdl2/build.gradle
           rm -rf /tmp/chk && mkdir -p /tmp/chk
           unzip -o -q bin/sputnik*.apk "classes*.dex" -d /tmp/chk || true
           if grep -q "alphacephei" /tmp/chk/classes*.dex 2>/dev/null; then
             echo "VOSK ALREADY INSIDE buildozer APK - skipping patch"
             exit 0
           fi
-          DIST=$(find .buildozer/android/platform -path '*dists*' -name gradlew -printf '%h\n' | head -n1)
+          DIST=$(find .buildozer/android/platform -maxdepth 4 -name gradlew -printf '%h\n' | grep '/dists/' | head -n1)
+          echo "ALL DIST GRADLEW:"; find .buildozer/android/platform -maxdepth 4 -name gradlew | sed 's/^/  /'
           echo "DIST: $DIST"
           if [ -z "$DIST" ]; then echo "DIST gradlew NOT FOUND"; exit 1; fi
           if grep -q "alphacephei" "$DIST/build.gradle"; then
