@@ -2856,21 +2856,9 @@ class DictaphoneApp(App):
                 print('backup write error:', e)
         except Exception as e:
             print('save_notes error:', e)
-
-
-
-
     def show_status(self, text):
         self.lbl_status.text = text
         print('[STATUS]', text)
-
-
-
-
-
-
-
-
 def _crash_hook(t, v, tb):
     try:
         import traceback
@@ -2878,27 +2866,28 @@ def _crash_hook(t, v, tb):
     except Exception:
         pass
     sys.__excepthook__(t, v, tb)
-
-
-
-
-
-
-
-
 sys.excepthook = _crash_hook
-
-
-
-
-
-
-
-
-if __name__ == '__main__':
-    crash_write('BOOT', 'before App.run')
+if __name__ == "__main__":
     try:
-        DictaphoneApp().run()
+        SputnikApp().run()
     except Exception:
-        crash_tb('CRASH-RUN')
+        import traceback
+
+        txt = traceback.format_exc()
+        print("[CRASH]\n" + txt)          # попадёт и в logcat
+
+        try:
+            from kivy.core.window import Window
+            from kivy.uix.label import Label
+
+            Window.clearcolor = (0.1, 0.1, 0.1, 1)
+            lbl = Label(text=txt, halign="left", valign="top",
+                        color=(1, 0.4, 0.4, 1),
+                        font_size="11sp")
+            lbl.bind(size=lambda i, s: setattr(i, "text_size", s))
+            Window.add_widget(lbl)
+        except Exception:
+            pass
+
         raise
+
