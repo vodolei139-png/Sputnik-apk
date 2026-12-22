@@ -71,6 +71,7 @@ jobs:
           yes | buildozer android debug || true
           echo "=== APK from buildozer ==="
           ls -la bin/ || true
+          find .buildozer -name gradlew 2>/dev/null | while read -r p; do echo "GRADLEW: $p"; done
           rm -f .buildozer/android/platform/build-arm64-v8a/build/bootstrap_builds/sdl2/build.gradle
           rm -rf /tmp/chk && mkdir -p /tmp/chk
           unzip -o -q bin/sputnik*.apk "classes*.dex" -d /tmp/chk || true
