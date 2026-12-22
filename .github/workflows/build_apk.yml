@@ -68,22 +68,24 @@ jobs:
 
       - name: Build APK
         run: |
-          yes | buildozer android debug
+          yes | buildozer android debug || true
           DIST=$(find .buildozer/android/platform -path '*dists*' -name build.gradle -printf '%h\n' | head -n1)
           echo "DIST: $DIST"
-          if ! grep -q "alphacephei" "$DIST/build.gradle"; then
+          if [ -z "$DIST" ]; then echo "DIST build.gradle NOT FOUND"; exit 1; fi
+          if grep -q "alphacephei" "$DIST/build.gradle"; then
+            echo "vosk already in build.gradle"
+          else
             echo "vosk NOT in build.gradle - patching it in"
             printf "\ndependencies {\n    implementation 'com.alphacephei:vosk-android:0.3.47'\n    implementation 'net.java.dev.jna:jna:5.13.0@aar'\n}\n" >> "$DIST/build.gradle"
-          else
-            echo "vosk already in build.gradle"
           fi
-                    for i in 1 2 3; do
-            (cd "$DIST" && ./gradlew clean assembleDebug --no-daemon) && break
+          OK=0
+          for i in 1 2 3; do
+            echo "=== gradle attempt $i ==="
+            (cd "$DIST" && ./gradlew clean assembleDebug --no-daemon) && OK=1 && break
             echo "gradle attempt $i failed - waiting 30s and retrying"
             sleep 30
           done
-
-       (cd "$DIST" && ./gradlew clean assembleDebug --no-daemon)
+          if [ "$OK" -ne 1 ]; then echo "GRADLE FAILED AFTER 3 ATTEMPTS"; exit 1; fi
           find "$DIST" -name '*.apk' -exec cp -v {} "$PWD/bin/" \;
 
       - name: Verify vosk classes inside APK
