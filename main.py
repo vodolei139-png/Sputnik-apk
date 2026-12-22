@@ -1214,31 +1214,15 @@ MODEL_ZIP_REL = 'models/vosk-model-small-ru-0.22.zip'
 MODEL_NAME = 'vosk-model-small-ru-0.22'
 _vosk_model = None
 _vosk_classes = None
-
-
-
-
-
-
-
-
 def _vosk_cls():
     """Ленивые классы vosk — грузятся только при первом вызове."""
     global _vosk_classes
     if _vosk_classes is None:
         _vosk_classes = {
-            'Model': autoclass('com.alphacephei.vosk.Model'),
-            'Recognizer': autoclass('com.alphacephei.vosk.Recognizer'),
+            'Model': autoclass('org.vosk.Model'),
+            'Recognizer': autoclass('org.vosk.Recognizer'),
         }
     return _vosk_classes
-
-
-
-
-
-
-
-
 def ensure_model_unpacked(user_data_dir):
     """Распаковывает модель из APK в приватный каталог (один раз).
     Возвращает путь к папке модели или поднимает исключение."""
@@ -2237,6 +2221,21 @@ class DictaphoneApp(App):
             self.btn_record.text = 'НАЧАТЬ ЗАПИСЬ'
             self.btn_record.set_base((0.85, 0.2, 0.2, 1))
             self.show_status('Ошибка записи: ' + str(e))
+        else:
+            try:
+                self.recorder.resume()
+            except Exception as e:
+                try:
+                    self.recorder.start()
+                except Exception as e2:
+                    self.show_status('Не продолжить запись: ' + str(e2)[:80])
+                    return
+            self.rec_start = time.time()
+            self.is_paused = False
+            self._rt_paused = False
+            self.btn_pause.text = 'ПАУЗА'
+            self.btn_pause.set_base((0.5, 0.5, 0.55, 1))
+            self.show_status('Запись продолжается')
 
 
 
