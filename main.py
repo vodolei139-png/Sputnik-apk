@@ -2728,7 +2728,7 @@ class DictaphoneApp(App):
             buf = array.array('h', [0] * 1600)
             while not self._rt_stop_flag:
                 if self._rt_paused:
-                    time.sleep(0.05)
+                    time.sleep(0.10)
                     continue
                 n = int(audio.read(buf, 0, 1600))
                 if n <= 0:
