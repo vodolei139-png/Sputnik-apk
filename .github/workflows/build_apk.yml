@@ -73,7 +73,7 @@ jobs:
           ls -la bin/ || true
           rm -rf /tmp/chk && mkdir -p /tmp/chk
           unzip -o -q bin/sputnik*.apk "classes*.dex" -d /tmp/chk || true
-          if grep -q "alphacephei" /tmp/chk/classes*.dex 2>/dev/null; then
+          if grep -aq "Lorg/vosk/" /tmp/chk/classes*.dex 2>/dev/null; then
             echo "VOSK ALREADY INSIDE buildozer APK - skipping patch"
             exit 0
           fi
@@ -104,13 +104,18 @@ jobs:
           APK=$(ls -t bin/*.apk dist/*.apk 2>/dev/null | head -n1)
           if [ -z "$APK" ]; then echo "NO APK PRODUCED"; exit 1; fi
           echo "APK: $APK"
-          mkdir -p /tmp/apkcheck && unzip -o -q "$APK" "classes*.dex" -d /tmp/apkcheck
-          if grep -q "alphacephei" /tmp/apkcheck/classes*.dex; then
+          rm -rf /tmp/apkcheck && mkdir -p /tmp/apkcheck
+          unzip -o -q "$APK" "classes*.dex" -d /tmp/apkcheck
+          if grep -aq "Lorg/vosk/" /tmp/apkcheck/classes*.dex; then
             echo "VOSK CLASSES IN APK: OK"
           else
             echo "VOSK CLASSES MISSING FROM DEX"; exit 1
           fi
-
+          if unzip -l "$APK" | grep -q "libvosk.so"; then
+            echo "VOSK NATIVE LIB: OK"
+          else
+            echo "VOSK NATIVE LIB MISSING"; exit 1
+          fi
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
