@@ -122,6 +122,16 @@ jobs:
           name: sputnik-apk
           path: bin/*.apk
           if-no-files-found: error
+      - name: Publish release
+        run: |
+          VER=$(grep -oP '^version\s*=\s*\K[0-9.]+' buildozer.spec | head -1)
+          echo "version: $VER"
+          gh release view "v$VER" >/dev/null 2>&1 || \
+            gh release create "v$VER" --title "Sputnik v$VER" --notes "Сборка из main"
+          gh release upload "v$VER" bin/*.apk --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - name: Read app version
         id: ver
         run: echo "version=$(grep -oP "APP_VERSION\s*=\s*'\K[^']+" main.py)" >> "$GITHUB_OUTPUT"
