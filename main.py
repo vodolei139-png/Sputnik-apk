@@ -45,8 +45,7 @@ CRASH_LOG_NAME = 'sputnik_crash.txt'
 rec_dir = ensure_rec_dir()
 tmp_path = os.path.join(rec_dir, "rec_tmp.m4a")
 
-def _crash_paths():
-    paths = []
+def _crash_paths():if 
     try:
         paths.append(os.path.join(
             os.path.dirname(os.path.abspath(__file__)), CRASH_LOG_NAME))
@@ -1832,14 +1831,18 @@ class DictaphoneApp(App):
         self._rt_error = ''
         if ANDROID:
             try:
-                base = Environment.getExternalStoragePublicDirectory(
-                    Environment.DIRECTORY_DOWNLOADS).getPath()
-                self.user_data_dir = os.path.join(str(base), 'Sputnik')
+                d = PythonActivity.mActivity.getExternalFilesDir(None)
+                if d is not None:
+                    self.user_data_dir = os.path.join(str(d.getPath()), 'Sputnik')
+                else:
+                    self.user_data_dir = str(
+                        PythonActivity.mActivity.getFilesDir().getPath())
             except Exception:
                 self.user_data_dir = os.getcwd()
         else:
             self.user_data_dir = os.path.join(
                 os.path.dirname(os.path.abspath(__file__)), 'Sputnik')
+
         try:
             if not os.path.isdir(self.user_data_dir):
                 os.makedirs(self.user_data_dir)
