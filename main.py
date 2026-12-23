@@ -1,5 +1,6 @@
 ﻿# -*- coding: utf-8 -*-
 import os
+
 import json
 import time
 import sys
@@ -9,6 +10,22 @@ import array
 
 
 from kivy.app import App
+def ensure_rec_dir():
+    # 1) пробуем общедоступную папку
+    pub = "/storage/emulated/0/Download/Sputnik"
+    try:
+        os.makedirs(pub, exist_ok=True)
+        probe = os.path.join(pub, ".write_test")
+        with open(probe, "w") as f:
+            f.write("x")
+        os.remove(probe)
+        return pub
+    except OSError:
+        pass
+    # 2) запасной вариант — приватная папка приложения, работает всегда
+    priv = App.get_running_app().user_data_dir
+    os.makedirs(priv, exist_ok=True)
+    return priv
 from kivy.clock import Clock
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
@@ -31,6 +48,8 @@ FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
 
 CRASH_LOG_NAME = 'sputnik_crash.txt'
 
+rec_dir = ensure_rec_dir()
+tmp_path = os.path.join(rec_dir, "rec_tmp.m4a")
 
 
 
