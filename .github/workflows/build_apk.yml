@@ -57,46 +57,14 @@ jobs:
           path: ~/.gradle/caches
           key: gradle-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
 
-      - name: Force dist rebuild so gradle deps apply
-        run: |
-          rm -rf ~/.buildozer/android/platform/build-arm64-v8a/dists
-          echo "dists removed - gradle files will be regenerated with vosk dependency"
-
       - name: Install SDK components
         run: |
           yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "build-tools;34.0.0" "platforms;android-34" || true
 
       - name: Build APK
         run: |
-          yes | buildozer android debug || true
+          yes | buildozer android debug
           echo "=== APK from buildozer ==="
-          ls -la bin/ || true
-          rm -rf /tmp/chk && mkdir -p /tmp/chk
-          unzip -o -q bin/sputnik*.apk "classes*.dex" -d /tmp/chk || true
-          if grep -aq "Lorg/vosk/" /tmp/chk/classes*.dex 2>/dev/null; then
-            echo "VOSK ALREADY INSIDE buildozer APK - skipping patch"
-            exit 0
-          fi
-          DIST=$(find .buildozer/android/platform -maxdepth 4 -name gradlew -printf '%h\n' | grep '/dists/' | head -n1)
-          echo "ALL DIST GRADLEW:"; find .buildozer/android/platform -maxdepth 4 -name gradlew | sed 's/^/  /'
-          echo "DIST: $DIST"
-          if [ -z "$DIST" ]; then echo "DIST gradlew NOT FOUND"; exit 1; fi
-          if grep -q "alphacephei" "$DIST/build.gradle"; then
-            echo "vosk already in build.gradle"
-          else
-            echo "vosk NOT in build.gradle - patching it in"
-            printf "\ndependencies {\n    implementation 'com.alphacephei:vosk-android:0.3.47'\n    implementation 'net.java.dev.jna:jna:5.13.0@aar'\n}\n" >> "$DIST/build.gradle"
-          fi
-          OK=0
-          for i in 1 2 3; do
-            echo "=== gradle attempt $i ==="
-            (cd "$DIST" && ./gradlew clean assembleDebug --no-daemon) && OK=1 && break
-            echo "gradle attempt $i failed - waiting 30s"
-            sleep 30
-          done
-          if [ "$OK" -ne 1 ]; then echo "GRADLE FAILED AFTER 3 ATTEMPTS"; exit 1; fi
-          find "$DIST" -name '*.apk' -exec cp -v {} "$PWD/bin/" \;
-          rm -f bin/sputnik-1.12.*.apk
           ls -la bin/
 
       - name: Verify vosk classes inside APK
@@ -122,16 +90,6 @@ jobs:
           name: sputnik-apk
           path: bin/*.apk
           if-no-files-found: error
-      - name: Publish release
-        run: |
-          VER=$(grep -oP '^version\s*=\s*\K[0-9.]+' buildozer.spec | head -1)
-          echo "version: $VER"
-          gh release view "v$VER" >/dev/null 2>&1 || \
-            gh release create "v$VER" --title "Sputnik v$VER" --notes "Сборка из main"
-          gh release upload "v$VER" bin/*.apk --clobber
-        env:
-          GH_TOKEN: ${{ github.token }}
-
       - name: Read app version
         id: ver
         run: echo "version=$(grep -oP "APP_VERSION\s*=\s*'\K[^']+" main.py)" >> "$GITHUB_OUTPUT"
