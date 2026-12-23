@@ -45,10 +45,10 @@ CRASH_LOG_NAME = 'sputnik_crash.txt'
 rec_dir = ensure_rec_dir()
 tmp_path = os.path.join(rec_dir, "rec_tmp.m4a")
 
-def _crash_paths():if 
+def _crash_paths():
+    if 
     try:
-        paths.append(os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), CRASH_LOG_NAME))
+        paths.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), CRASH_LOG_NAME))
     except Exception:
         pass
     try:
