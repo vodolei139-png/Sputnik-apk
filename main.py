@@ -1,16 +1,11 @@
 ﻿# -*- coding: utf-8 -*-
 import os
-
-
 import json
 import time
 import sys
 import threading
 import zipfile
 import array
-
-
-
 
 from kivy.app import App
 def ensure_rec_dir():
@@ -41,30 +36,14 @@ from kivy.core.window import Window
 from kivy.graphics import (Color, Rectangle, PushMatrix, PopMatrix, Rotate,Translate)
 from kivy.properties import StringProperty
 
-
-
-
 FONT_REGULAR = 'fonts/Montserrat-Regular.ttf'
 FONT_BOLD = 'fonts/Montserrat-Bold.ttf'
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
 
-
-
-
-
-
-
-
 CRASH_LOG_NAME = 'sputnik_crash.txt'
-
 
 rec_dir = ensure_rec_dir()
 tmp_path = os.path.join(rec_dir, "rec_tmp.m4a")
-
-
-
-
-
 
 def _crash_paths():
     paths = []
@@ -78,9 +57,6 @@ def _crash_paths():
     except Exception:
         pass
     return paths
-
-
-
 
 def crash_write(tag, text):
     stamp = time.strftime('%Y-%m-%d %H:%M:%S')
@@ -100,9 +76,6 @@ def crash_tb(tag):
     except Exception:
         pass
 
-
-
-
 def _so_machine(path):
     """EM-код ELF-файла или None, если файл не ELF."""
     try:
@@ -114,9 +87,6 @@ def _so_machine(path):
         return struct.unpack('<H', head[18:20])[0]
     except Exception:
         return None
-
-
-
 
 def _quarantine_bad_sos():
     """Убирает .so-библиотеки чужой архитектуры (например, arm32 на arm64):
@@ -176,111 +146,18 @@ def _quarantine_bad_sos():
     if removed:
         crash_write('BOOT', 'quarantined {} wrong-ABI .so files'.format(removed))
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 # ============================================================
 # Мини-PDF на чистом Python: без fpdf2, fonttools, pillow.
 # Кириллица — через встроенный TTF-шрифт (Identity-H).
 # ============================================================
 import struct as _struct
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 PAGE_W = 595.28
 PAGE_H = 841.89
 MARGIN = 40.0
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 class Ttf(object):
     """Минимальный разбор TTF: cmap (fmt 4/12), hmtx, head, hhea."""
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     def __init__(self, data):
         self.data = data
         self.ok = False
@@ -320,21 +197,6 @@ class Ttf(object):
             self.ok = True
         except Exception:
             self.ok = False
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     def _parse_cmap(self, cmap):
         c_off = cmap[0]
@@ -390,127 +252,21 @@ class Ttf(object):
                 for c in range(s, e + 1):
                     self._cmap[c] = gi + (c - s)
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     def units_per_em(self):
         return _struct.unpack(
             '>H', self.data[self._head_off + 18:self._head_off + 20])[0] or 1000
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     def gid(self, ch):
         return self._cmap.get(ord(ch), 0)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     def width(self, ch, size):
         w = self._widths.get(self.gid(ch), self._default_w)
         return w * size / float(self.upem)
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def _n(v):
     s = ('%.2f' % float(v)).rstrip('0').rstrip('.')
     return s if s else '0'
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 class SimplePdf(object):
     def __init__(self, reg, bold):
@@ -1033,7 +789,7 @@ RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
 NOTES_BAK = 'notes_backup.json'
-APP_VERSION = '1.12.10'
+APP_VERSION = '1.12.11'
 LONG_TAP_SEC = 0.8
 DEFAULT_TAG = 'Без темы'
 
