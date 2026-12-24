@@ -4,7 +4,7 @@ package.name = sputnik
 package.domain = org.vodolei
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,ttf,am,conf,graph,phonet,rec,wav,ivf,zip
-source.include_patterns = model/*,model/**/*
+source.include_patterns = model/*,model/**/*,assets/models/*.zip
 version.filename = %(source.dir)s/main.py
 version.regex = APP_VERSION = ['"]([^'"]*)['"]
 icon.filename = %(source.dir)s/icon.png
