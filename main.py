@@ -893,13 +893,8 @@ try:
     from android.permissions import request_permissions, Permission
     ANDROID = True
     MediaRecorder = autoclass('android.media.MediaRecorder')
-    AudioSource = autoclass('android.media.MediaRecorder$AudioSource')
-    OutputFormat = autoclass('android.media.MediaRecorder$OutputFormat')
-    AudioEncoder = autoclass('android.media.MediaRecorder$AudioEncoder')
-    ContentValues = autoclass('android.content.ContentValues')
-    Environment = autoclass('android.os.Environment')
-    MediaStoreAudio = autoclass('android.provider.MediaStore$Audio$Media')
-    MediaStoreDownloads = autoclass('android.provider.MediaStore$Downloads')
+    AudioSource = autoclass('android.media.MediaRecorderOutputFormat')
+    AudioEncoder = autoclass('android.media.MediaRecorderAudioDownloads')
     MediaPlayer = autoclass('android.media.MediaPlayer')
     IntentCls = autoclass('android.content.Intent')
     ClipDataCls = autoclass('android.content.ClipData')
@@ -1070,7 +1065,8 @@ RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
 NOTES_BAK = 'notes_backup.json'
-APP_VERSION = '1.12.11'
+APP_VERSION = '1.12.12'
+
 LONG_TAP_SEC = 0.8
 DEFAULT_TAG = 'Без темы'
 
@@ -2671,7 +2667,9 @@ class DictaphoneApp(App):
         self.txt_note = TextInput(
             hint_text='Текст заметки (можно оставить пустым)',
             font_name=FONT_REGULAR,
-            multiline=True,
+
+
+           multiline=True,
             size_hint_y=None,
             height=70,
         )
@@ -3068,10 +3066,28 @@ class DictaphoneApp(App):
             m = int(self.rec_accum)
             self.lbl_status.text = 'ПАУЗА: {:02d}:{:02d}'.format(m // 60, m % 60)
             return
+        if time.time() < getattr(self, 'status_hold', 0):
+
+            return
+
         elapsed = int(self.rec_accum + (time.time() - self.rec_start))
-        if time.time() >= getattr(self, 'status_hold', 0):
-            self.lbl_status.text = 'Идёт запись: {:02d}:{:02d}:{:02d} · слов: {}'.format(
-                elapsed // 60, elapsed % 60, elapsed, self._rt_words)
+        self.lbl_status.text = 'Идёт запись: {:02d}:{:02d} • слов: {}'.format(
+            elapsed // 60, elapsed % 60, self._rt_words)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
     def toggle_recording(self, *args):
         if self.is_recording:
@@ -3095,25 +3111,42 @@ class DictaphoneApp(App):
             self.btn_pause.set_base((0.1, 0.5, 0.7, 1))
             self.tick_timer(0)
         else:
-            started = False
-        try:
-            if hasattr(self.recorder, 'resume'):
-                self.recorder.resume()
-                started = True
-        except Exception:
-            started = False
-        if not started:
             try:
-                self.recorder.start()
+
+                try:
+
+                    self.recorder.resume()
+
+                except Exception:
+
+                    self.recorder.start()
+
             except Exception as e:
+
                 self.show_status('Не продолжить запись: ' + str(e)[:80])
+
                 return
-            self.rec_start = time.time()
+
             self.is_paused = False
             self._rt_paused = False
             self.btn_pause.text = 'ПАУЗА'
             self.btn_pause.set_base((0.5, 0.5, 0.55, 1))
             self.show_status('Запись продолжается')
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
     def start_recording(self):
         if not ANDROID:
@@ -3152,21 +3185,6 @@ class DictaphoneApp(App):
             self.btn_record.text = 'НАЧАТЬ ЗАПИСЬ'
             self.btn_record.set_base((0.85, 0.2, 0.2, 1))
             self.show_status('Ошибка записи: ' + str(e))
-        else:
-            try:
-                self.recorder.resume()
-            except Exception as e:
-                try:
-                    self.recorder.start()
-                except Exception as e2:
-                    self.show_status('Не продолжить запись: ' + str(e2)[:80])
-                    return
-            self.rec_start = time.time()
-            self.is_paused = False
-            self._rt_paused = False
-            self.btn_pause.text = 'ПАУЗА'
-            self.btn_pause.set_base((0.5, 0.5, 0.55, 1))
-            self.show_status('Запись продолжается')
 
 
 
@@ -3892,9 +3910,25 @@ class DictaphoneApp(App):
         except Exception as e:
             print('save_notes error:', e)
     def show_status(self, text):
-        self.status_hold = time.time() + 6 if ('Не ' in str(msg)[:3]) else 0
+
         self.lbl_status.text = text
+
+        try:
+
+            if str(text).startswith(('Не ', 'Ошибка', 'Пауза не')):
+
+                self.status_hold = time.time() + 6
+
+            else:
+
+                self.status_hold = 0
+
+        except Exception:
+
+            self.status_hold = 0
+
         print('[STATUS]', text)
+
 def _crash_hook(t, v, tb):
     try:
         import traceback
@@ -3908,12 +3942,24 @@ if __name__ == "__main__":
         DictaphoneApp().run()
     except Exception:
         import traceback
+
+
+
+
         txt = traceback.format_exc()
         crash_write('RUN', txt)
         print("[CRASH]\n" + txt)          # попадёт и в logcat
+
+
+
+
         try:
             from kivy.core.window import Window
             from kivy.uix.label import Label
+
+
+
+
             Window.clearcolor = (0.1, 0.1, 0.1, 1)
             lbl = Label(text=txt, halign="left", valign="top",
                         color=(1, 0.4, 0.4, 1),
@@ -3922,4 +3968,8 @@ if __name__ == "__main__":
             Window.add_widget(lbl)
         except Exception:
             pass
+
+
+
+
         raise
