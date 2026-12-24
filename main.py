@@ -893,8 +893,31 @@ try:
     from android.permissions import request_permissions, Permission
     ANDROID = True
     MediaRecorder = autoclass('android.media.MediaRecorder')
-    AudioSource = autoclass('android.media.MediaRecorderOutputFormat')
-    AudioEncoder = autoclass('android.media.MediaRecorderAudioDownloads')
+    try:
+        AudioSource = autoclass('android.media.MediaRecorder$AudioSource')
+    except Exception:
+        class _AudioSourceCls(object):
+            MIC = 1
+            CAMCORDER = 5
+            VOICE_RECOGNITION = 6
+        AudioSource = _AudioSourceCls
+    try:
+        OutputFormat = autoclass('android.media.MediaRecorder$OutputFormat')
+    except Exception:
+        class _OutputFormatCls(object):
+            MPEG_4 = 2
+            THREE_GPP = 1
+            DEFAULT = 0
+        OutputFormat = _OutputFormatCls
+    try:
+        AudioEncoder = autoclass('android.media.MediaRecorder$AudioEncoder')
+    except Exception:
+        class _AudioEncoderCls(object):
+            AAC = 3
+            AMR_NB = 1
+            AMR_WB = 2
+            DEFAULT = 0
+        AudioEncoder = _AudioEncoderCls
     MediaPlayer = autoclass('android.media.MediaPlayer')
     IntentCls = autoclass('android.content.Intent')
     ClipDataCls = autoclass('android.content.ClipData')
@@ -1065,7 +1088,7 @@ RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
 NOTES_BAK = 'notes_backup.json'
-APP_VERSION = '1.12.12'
+APP_VERSION = '1.12.13'
 
 LONG_TAP_SEC = 0.8
 DEFAULT_TAG = 'Без темы'
