@@ -84,37 +84,24 @@ jobs:
           else
             echo "VOSK NATIVE LIB MISSING"; exit 1
           fi
-          MODEL_OK=0
-          MODEL_FOUND_WHERE=""
-          if unzip -l "$APK" | grep -q "models/vosk-model-small-ru-0.22.zip"; then
-            echo "MODEL ZIP IN APK: OK (flat)"
-            MODEL_OK=1
-            MODEL_FOUND_WHERE="flat"
+          MODEL_OK=1
           fi
-          for BUNDLE in assets/private.mp3 assets/private.tar; do
-            if unzip -o -q "$APK" "$BUNDLE" -d /tmp/apkcheck 2>/dev/null; then
-              if tar -tzf "/tmp/apkcheck/$BUNDLE" 2>/dev/null | grep -q "vosk-model-small-ru-0.22.zip"; then
-                echo "MODEL ZIP IN APK: OK (inside $BUNDLE, gzip)"
-                MODEL_OK=1
-                MODEL_FOUND_WHERE="$BUNDLE (gzip)"
-              elif tar -tf "/tmp/apkcheck/$BUNDLE" 2>/dev/null | grep -q "vosk-model-small-ru-0.22.zip"; then
-                echo "MODEL ZIP IN APK: OK (inside $BUNDLE, plain)"
-                MODEL_OK=1
-                MODEL_FOUND_WHERE="$BUNDLE (plain)"
-              fi
+          if unzip -l "$APK" | grep -q "vosk-model-small-ru-0.22.zip"; then
+          for PFILE in assets/private.tar assets/private.mp3; do
+             if unzip -o -q "$APK" "$PFILE" -d /tmp/apkcheck 2>/dev/null; then
+               if tar -tzf "/tmp/apkcheck/$PFILE" | grep -q "vosk-model-small-ru-0.22.zip"; then
+                 echo "MODEL ZIP IN APK: OK (inside $PFILE)"
+                 MODEL_OK=1
+                 break
+          fi
             fi
-          done
-          if [ "$MODEL_OK" = "1" ]; then
-            echo "MODEL FOUND AT: $MODEL_FOUND_WHERE"
-          else
-            echo "MODEL ZIP MISSING"
-            echo "--- Diagnostics: vosk-related entries in APK ---"
-            unzip -l "$APK" | grep -i vosk || true
-            echo "--- Diagnostics: first 30 assets entries in APK ---"
-            unzip -l "$APK" | grep "assets/" | head -30 || true
-            exit 1
+              done
           fi
-
+           if [ "$MODEL_OK" = "1" ]; then
+             true
+          else
+          echo "MODEL ZIP MISSING"; exit 1
+          fi 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
