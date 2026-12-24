@@ -5,107 +5,135 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Download Vosk model
+
+      - name: Fetch vosk model into assets
         run: |
-          mkdir -p models
-          curl -L --fail --retry 3 -o models/vosk-model-small-ru-0.22.zip https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip
-          ls -lh models/
-      - name: Set up Python
+          mkdir -p assets/models
+          curl -fL -o assets/models/vosk-model-small-ru-0.22.zip \
+            https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip
+          ls -la assets/models/
+
+      - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
-      - name: Install buildozer
+      - name: Install buildozer and cython
         run: |
-          python -m pip install --upgrade "pip<26"
-          pip install buildozer cython
-          echo 'pip<26' > /home/runner/pip_cap.txt
+          pip install --upgrade pip
+          pip install buildozer==1.5.0 cython
 
-      - name: Install build prerequisites
+      - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libtool libltdl-dev autoconf automake pkg-config
+          sudo apt-get install -y libltdl-dev
 
-      - name: Seed SDK components
+      - name: Cache buildozer
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.buildozer/android/platform/android-ndk*
+            ~/.buildozer/android/platform/android-sdk*
+            ~/.buildozer/android/platform/build-arm64-v8a/bootstrap_builds
+            ~/.buildozer/android/platform/build-arm64-v8a/other_builds
+          key: buildozer-arm64-v8a-${{ hashFiles('buildozer.spec') }}
+
+      - name: Cache gradle
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches
+          key: gradle-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+
+      - name: Install SDK components
         run: |
-          SDKROOT=/usr/local/lib/android/sdk
-          SDKDIR=$HOME/.buildozer/android/platform/android-sdk
-          mkdir -p "$SDKDIR"
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          yes | sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /dev/null 2>&1 || true
-          for c in build-tools platforms platform-tools cmdline-tools licenses; do
-            if [ ! -e "$SDKDIR/$c" ]; then
-              ln -s "$SDKROOT/$c" "$SDKDIR/$c"
-            fi
-          done
-          mkdir -p "$SDKDIR/tools/bin"
-          cat > "$SDKDIR/tools/bin/sdkmanager" << 'WRAPEOF'
-          #!/bin/bash
-          SDKDIR="$HOME/.buildozer/android/platform/android-sdk"
-          REAL="$SDKDIR/cmdline-tools/latest/bin/sdkmanager"
-          ARGS=()
-          for arg in "$@"; do
-            case "$arg" in
-              --sdk_root=*) ;;
-              'build-tools;'*'rc'*) ARGS+=("build-tools;34.0.0") ;;
-              *) ARGS+=("$arg") ;;
-            esac
-          done
-          exec "$REAL" "${ARGS[@]}"
-          WRAPEOF
-          chmod +x "$SDKDIR/tools/bin/sdkmanager"
-          "$SDKDIR/tools/bin/sdkmanager" --version
-          echo "--- build-tools installed:"
-          ls "$SDKDIR/build-tools"
+          yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "build-tools;34.0.0" "platforms;android-34" || true
 
       - name: Build APK
         run: |
-          set +e
-          yes | buildozer android debug > build_log.txt 2>&1
-          BUILD_RC=$?
-          set -e
-          echo "=== buildozer exit code: $BUILD_RC ==="
-          echo "=== error lines from log ==="
-          grep -n -i -E "(error|exception|failed)" build_log.txt | tail -n 50 || true
-          echo "=== log tail ==="
-          tail -n 300 build_log.txt
-          mkdir -p bin
-          ls -la bin || true
-          test -f bin/*.apk
+          yes | buildozer android debug
+          echo "=== APK from buildozer ==="
+          ls -la bin/
 
-      - name: Upload build log (always)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-log
-          path: build_log.txt
+      - name: Verify vosk classes inside APK
+        run: |
+          APK=$(ls -t bin/*.apk dist/*.apk 2>/dev/null | head -n1)
+          if [ -z "$APK" ]; then echo "NO APK PRODUCED"; exit 1; fi
+          echo "APK: $APK"
+          rm -rf /tmp/apkcheck && mkdir -p /tmp/apkcheck
+          unzip -o -q "$APK" "classes*.dex" -d /tmp/apkcheck
+          if grep -aq "Lorg/vosk/" /tmp/apkcheck/classes*.dex; then
+            echo "VOSK CLASSES IN APK: OK"
+          else
+            echo "VOSK CLASSES MISSING FROM DEX"; exit 1
+          fi
+          if unzip -l "$APK" | grep -q "libvosk.so"; then
+            echo "VOSK NATIVE LIB: OK"
+          else
+            echo "VOSK NATIVE LIB MISSING"; exit 1
+          fi
+          MODEL_OK=0
+          MODEL_AT=""
+          if unzip -l "$APK" | grep -q "models/vosk-model-small-ru-0.22.zip"; then
+            MODEL_OK=1
+            MODEL_AT="flat in APK"
+          fi
+          for BUNDLE in assets/private.mp3 assets/private.tar; do
+            unzip -o -q "$APK" "$BUNDLE" -d /tmp/apkcheck 2>/dev/null || true
+            if [ -f "/tmp/apkcheck/$BUNDLE" ]; then
+              if tar -tzf "/tmp/apkcheck/$BUNDLE" 2>/dev/null | grep -q "vosk-model-small-ru-0.22.zip"; then
+                MODEL_OK=1
+                MODEL_AT="$BUNDLE (gzip)"
+              fi
+              if tar -tf "/tmp/apkcheck/$BUNDLE" 2>/dev/null | grep -q "vosk-model-small-ru-0.22.zip"; then
+                MODEL_OK=1
+                MODEL_AT="$BUNDLE (plain)"
+              fi
+            fi
+          done
+          if [ "$MODEL_OK" = "1" ]; then
+            echo "MODEL FOUND AT: $MODEL_AT"
+          else
+            echo "MODEL ZIP MISSING"
+            echo "Diagnostics:"
+            echo "--- vosk-related in APK ---"
+            unzip -l "$APK" | grep -i vosk | head -20 || true
+            echo "--- assets in APK ---"
+            unzip -l "$APK" | grep "assets/" | head -30 || true
+            exit 1
+          fi
 
       - name: Upload APK artifact
-        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: sputnik-apk
           path: bin/*.apk
+          if-no-files-found: error
 
-      - name: Create release
-        if: success()
+      - name: Read app version
+        id: ver
+        run: echo "version=$(grep -oP "APP_VERSION\s*=\s*'\K[^']+" main.py)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: Sputnik build ${{ github.run_number }}
+          tag_name: build-v${{ steps.ver.outputs.version }}
+          name: Sputnik build v${{ steps.ver.outputs.version }}
+          body: |
+            Автосборка из коммита ${{ github.sha }}
+            Сборка #${{ github.run_number }}
           files: bin/*.apk
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
