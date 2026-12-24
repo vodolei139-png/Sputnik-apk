@@ -3069,23 +3069,9 @@ class DictaphoneApp(App):
             self.lbl_status.text = 'ПАУЗА: {:02d}:{:02d}'.format(m // 60, m % 60)
             return
         elapsed = int(self.rec_accum + (time.time() - self.rec_start))
-        self.lbl_status.text = 'Идёт запись: {:02d}:{:02d} • слов: {}'.format(
-            elapsed // 60, elapsed % 60, self._rt_words)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+        if time.time() >= getattr(self, 'status_hold', 0):
+            self.lbl_status.text = 'Идёт запись: {:02d}:{:02d}:{:02d} · слов: {}'.format(
+                elapsed // 60, elapsed % 60, elapsed, self._rt_words)
 
     def toggle_recording(self, *args):
         if self.is_recording:
@@ -3109,6 +3095,14 @@ class DictaphoneApp(App):
             self.btn_pause.set_base((0.1, 0.5, 0.7, 1))
             self.tick_timer(0)
         else:
+            started = False
+        try:
+            if hasattr(self.recorder, 'resume'):
+                self.recorder.resume()
+                started = True
+        except Exception:
+            started = False
+        if not started:
             try:
                 self.recorder.start()
             except Exception as e:
@@ -3120,21 +3114,6 @@ class DictaphoneApp(App):
             self.btn_pause.text = 'ПАУЗА'
             self.btn_pause.set_base((0.5, 0.5, 0.55, 1))
             self.show_status('Запись продолжается')
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     def start_recording(self):
         if not ANDROID:
@@ -3913,6 +3892,7 @@ class DictaphoneApp(App):
         except Exception as e:
             print('save_notes error:', e)
     def show_status(self, text):
+        self.status_hold = time.time() + 6 if ('Не ' in str(msg)[:3]) else 0
         self.lbl_status.text = text
         print('[STATUS]', text)
 def _crash_hook(t, v, tb):
@@ -3928,24 +3908,12 @@ if __name__ == "__main__":
         DictaphoneApp().run()
     except Exception:
         import traceback
-
-
-
-
         txt = traceback.format_exc()
         crash_write('RUN', txt)
         print("[CRASH]\n" + txt)          # попадёт и в logcat
-
-
-
-
         try:
             from kivy.core.window import Window
             from kivy.uix.label import Label
-
-
-
-
             Window.clearcolor = (0.1, 0.1, 0.1, 1)
             lbl = Label(text=txt, halign="left", valign="top",
                         color=(1, 0.4, 0.4, 1),
@@ -3954,8 +3922,4 @@ if __name__ == "__main__":
             Window.add_widget(lbl)
         except Exception:
             pass
-
-
-
-
         raise
