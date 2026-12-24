@@ -89,6 +89,21 @@ jobs:
           else
             echo "MODEL ZIP MISSING"; exit 1
           fi
+            MODEL_OK=0
+          if unzip -l "$APK" | grep -q "models/vosk-model-small-ru-0.22.zip"; then
+            MODEL_OK=1
+          fi
+          if unzip -o -q "$APK" "assets/private.mp3" -d /tmp/apkcheck 2>/dev/null; then
+            if tar -tzf /tmp/apkcheck/assets/private.mp3 | grep -q "vosk-model-small-ru-0.22.zip"; then
+              MODEL_OK=1
+            fi
+          fi
+          if [ "$MODEL_OK" = "1" ]; then
+            echo "MODEL ZIP IN APK: OK"
+          else
+            echo "MODEL ZIP MISSING"; exit 1
+          fi
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
