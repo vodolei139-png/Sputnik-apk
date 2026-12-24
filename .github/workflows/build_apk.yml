@@ -17,7 +17,7 @@ jobs:
       - name: Fetch vosk model into assets
         run: |
           mkdir -p assets/models
-          curl -L -o assets/models/vosk-model-small-ru-0.22.zip \
+          curl -fL -o assets/models/vosk-model-small-ru-0.22.zip \
             https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip
           ls -la assets/models/
 
@@ -85,21 +85,36 @@ jobs:
             echo "VOSK NATIVE LIB MISSING"; exit 1
           fi
           MODEL_OK=0
+          MODEL_FOUND_WHERE=""
           if unzip -l "$APK" | grep -q "models/vosk-model-small-ru-0.22.zip"; then
             echo "MODEL ZIP IN APK: OK (flat)"
             MODEL_OK=1
+            MODEL_FOUND_WHERE="flat"
           fi
-          if unzip -o -q "$APK" "assets/private.mp3" -d /tmp/apkcheck 2>/dev/null; then
-            if tar -tzf /tmp/apkcheck/assets/private.mp3 | grep -q "vosk-model-small-ru-0.22.zip"; then
-              echo "MODEL ZIP IN APK: OK (inside private.mp3)"
-              MODEL_OK=1
+          for BUNDLE in assets/private.mp3 assets/private.tar; do
+            if unzip -o -q "$APK" "$BUNDLE" -d /tmp/apkcheck 2>/dev/null; then
+              if tar -tzf "/tmp/apkcheck/$BUNDLE" 2>/dev/null | grep -q "vosk-model-small-ru-0.22.zip"; then
+                echo "MODEL ZIP IN APK: OK (inside $BUNDLE, gzip)"
+                MODEL_OK=1
+                MODEL_FOUND_WHERE="$BUNDLE (gzip)"
+              elif tar -tf "/tmp/apkcheck/$BUNDLE" 2>/dev/null | grep -q "vosk-model-small-ru-0.22.zip"; then
+                echo "MODEL ZIP IN APK: OK (inside $BUNDLE, plain)"
+                MODEL_OK=1
+                MODEL_FOUND_WHERE="$BUNDLE (plain)"
+              fi
             fi
-          fi
+          done
           if [ "$MODEL_OK" = "1" ]; then
-            true
+            echo "MODEL FOUND AT: $MODEL_FOUND_WHERE"
           else
-            echo "MODEL ZIP MISSING"; exit 1
+            echo "MODEL ZIP MISSING"
+            echo "--- Diagnostics: vosk-related entries in APK ---"
+            unzip -l "$APK" | grep -i vosk || true
+            echo "--- Diagnostics: first 30 assets entries in APK ---"
+            unzip -l "$APK" | grep "assets/" | head -30 || true
+            exit 1
           fi
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -119,4 +134,3 @@ jobs:
             Автосборка из коммита ${{ github.sha }}
             Сборка #${{ github.run_number }}
           files: bin/*.apk
-
