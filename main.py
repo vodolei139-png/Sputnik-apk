@@ -838,7 +838,7 @@ try:
             AMR_WB = 2
             DEFAULT = 0
         AudioEncoder = _AudioEncoderCls
-        try:
+    try:
         MediaStoreAudio = autoclass('android.provider.MediaStore$Audio')
     except Exception:
         MediaStoreAudio = None
@@ -867,135 +867,9 @@ try:
             self.app.ax = 0.0
             self.app.ay = 0.0
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
         @java_method('(Landroid/hardware/Sensor;I)V')
         def onAccuracyChanged(self, sensor, accuracy):
             pass
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
         @java_method('(Landroid/hardware/SensorEvent;)V')
         def onSensorChanged(self, event):
@@ -1010,9 +884,6 @@ except Exception as e:
     ANDROID_ERR = str(e)
 crash_write('BOOT', 'android block done, ANDROID={}'.format(ANDROID))
 
-
-
-
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
@@ -1021,9 +892,6 @@ APP_VERSION = '1.12.14'
 
 LONG_TAP_SEC = 0.8
 DEFAULT_TAG = 'Без темы'
-
-
-
 
 TAG_COLORS = [
     (0.4, 0.7, 1.0, 1),
@@ -1040,69 +908,6 @@ def tag_color(tag):
         idx = 0
     return TAG_COLORS[idx]
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def all_tags(notes):
     tags = []
     for n in notes:
@@ -1116,7 +921,6 @@ def with_bg(widget, rgba):
     with widget.canvas.before:
         widget._bg = Color(*rgba)
         widget._bg_rect = Rectangle(pos=widget.pos, size=widget.size)
-
 
     def _sync(instance, value):
         widget._bg_rect.pos = widget.pos
@@ -1219,76 +1023,11 @@ class LongTapArea(BoxLayout):
             print('LongTapArea init failed:', e)
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     def _on_down(self, inst, touch):
         try:
             if self._ev is None and self.collide_point(*touch.pos):
                 self._ev = Clock.schedule_once(self._fire, LONG_TAP_SEC)
         except Exception as e:
-
-
-
 
            print('LongTapArea down failed:', e)
         return False
