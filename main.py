@@ -839,13 +839,13 @@ try:
             DEFAULT = 0
         AudioEncoder = _AudioEncoderCls
     try:
-        MediaStoreAudio = autoclass('android.provider.MediaStore$Audio')
-    except Exception:
-        MediaStoreAudio = None
-    try:
-        MediaStoreAudioMedia = autoclass('android.provider.MediaStore$Audio$Media')
+        MediaStoreAudioMedia = autoclass('android.provider.MediaStore$Audio')
     except Exception:
         MediaStoreAudioMedia = None
+    try:
+        MediaStoreAudioMediaMedia = autoclass('android.provider.MediaStore$Audio$Media')
+    except Exception:
+        MediaStoreAudioMediaMedia = None
 
     MediaPlayer = autoclass('android.media.MediaPlayer')
     IntentCls = autoclass('android.content.Intent')
@@ -1864,7 +1864,7 @@ def save_to_music(temp_path):
     if sdk >= 29:
         uri, uri_str, readback, actual_name = create_media_entry(
             data, filename, 'audio/mp4',
-            MediaStoreAudio.EXTERNAL_CONTENT_URI, RECORD_DIR)
+            MediaStoreAudioMedia.EXTERNAL_CONTENT_URI, RECORD_DIR)
         if uri is None:
             result['note'] = 'MediaStore: запись не создана'
             return result
@@ -2928,7 +2928,7 @@ class DictaphoneApp(App):
                     pass
             uri_obj, uri_str2, readback, actual_name = create_media_entry(
                 data, filename, 'audio/mp4',
-                MediaStoreAudio.EXTERNAL_CONTENT_URI, RECORD_DIR)
+                MediaStoreAudioMedia.EXTERNAL_CONTENT_URI, RECORD_DIR)
             if uri_obj is not None and readback == private_size:
                 note['uri'] = uri_str2
                 uri_size = readback
