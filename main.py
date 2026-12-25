@@ -888,7 +888,7 @@ RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
 NOTES_BAK = 'notes_backup.json'
-APP_VERSION = '1.12.14'
+APP_VERSION = '1.12.15'
 
 LONG_TAP_SEC = 0.8
 DEFAULT_TAG = 'Без темы'
