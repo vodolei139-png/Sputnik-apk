@@ -793,78 +793,8 @@ def mini_build_pdf(notes, app_version, font_dir):
     except Exception as e:
         return None, str(e)[:160]
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 crash_log_boot = crash_write('BOOT', 'imports kivy ok')
 from kivy.base import ExceptionHandler, ExceptionManager
-
-
-
-
-
-
-
 
 class _KivyCrashHandler(ExceptionHandler):
     def handle_exception(self, inst):
@@ -874,17 +804,7 @@ class _KivyCrashHandler(ExceptionHandler):
             pass
         return ExceptionManager.PASS
 
-
-
-
-
-
-
-
 ExceptionManager.add_handler(_KivyCrashHandler())
-
-
-
 
 ANDROID = False
 ANDROID_ERR = ''
@@ -918,6 +838,15 @@ try:
             AMR_WB = 2
             DEFAULT = 0
         AudioEncoder = _AudioEncoderCls
+        try:
+        MediaStoreAudio = autoclass('android.provider.MediaStore$Audio')
+    except Exception:
+        MediaStoreAudio = None
+    try:
+        MediaStoreAudioMedia = autoclass('android.provider.MediaStore$Audio$Media')
+    except Exception:
+        MediaStoreAudioMedia = None
+
     MediaPlayer = autoclass('android.media.MediaPlayer')
     IntentCls = autoclass('android.content.Intent')
     ClipDataCls = autoclass('android.content.ClipData')
@@ -1088,7 +1017,7 @@ RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
 NOTES_BAK = 'notes_backup.json'
-APP_VERSION = '1.12.13'
+APP_VERSION = '1.12.14'
 
 LONG_TAP_SEC = 0.8
 DEFAULT_TAG = 'Без темы'
@@ -1183,134 +1112,10 @@ def all_tags(notes):
     return tags
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def with_bg(widget, rgba):
     with widget.canvas.before:
         widget._bg = Color(*rgba)
         widget._bg_rect = Rectangle(pos=widget.pos, size=widget.size)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
     def _sync(instance, value):
@@ -1392,133 +1197,10 @@ class WatermarkLabel(Label):
             PopMatrix()
         self.bind(pos=self._sync_rot, size=self._sync_rot)
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     def _sync_rot(self, *args):
         self._rot.origin = self.center
         self._rot.axis = (0, 0, 1)
         self._rot.angle = self._angle
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 class LongTapArea(BoxLayout):
