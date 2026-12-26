@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 import os
 import json
 import time
@@ -6,6 +6,7 @@ import sys
 import threading
 import zipfile
 import array
+
 
 from kivy.app import App
 def ensure_rec_dir():
@@ -39,9 +40,17 @@ from kivy.properties import StringProperty
 
 
 
+
+
+
+
 FONT_REGULAR = 'fonts/Montserrat-Regular.ttf'
 FONT_BOLD = 'fonts/Montserrat-Bold.ttf'
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
+
+
+
+
 
 
 
@@ -51,8 +60,16 @@ CRASH_LOG_NAME = 'sputnik_crash.txt'
 
 
 
+
+
+
+
 rec_dir = ensure_rec_dir()
 tmp_path = os.path.join(rec_dir, "rec_tmp.m4a")
+
+
+
+
 
 
 
@@ -68,6 +85,10 @@ def _crash_paths():
     except Exception:
         pass
     return paths
+
+
+
+
 
 
 
@@ -93,6 +114,10 @@ def crash_tb(tag):
 
 
 
+
+
+
+
 def _so_machine(path):
     """EM-код ELF-файла или None, если файл не ELF."""
     try:
@@ -104,6 +129,10 @@ def _so_machine(path):
         return struct.unpack('<H', head[18:20])[0]
     except Exception:
         return None
+
+
+
+
 
 
 
@@ -169,6 +198,10 @@ def _quarantine_bad_sos():
 
 
 
+
+
+
+
 # ============================================================
 # Мини-PDF на чистом Python: без fpdf2, fonttools, pillow.
 # Кириллица — через встроенный TTF-шрифт (Identity-H).
@@ -178,9 +211,17 @@ import struct as _struct
 
 
 
+
+
+
+
 PAGE_W = 595.28
 PAGE_H = 841.89
 MARGIN = 40.0
+
+
+
+
 
 
 
@@ -226,6 +267,10 @@ class Ttf(object):
             self.ok = True
         except Exception:
             self.ok = False
+
+
+
+
 
 
 
@@ -287,6 +332,10 @@ class Ttf(object):
 
 
 
+
+
+
+
     def units_per_em(self):
         return _struct.unpack(
             '>H', self.data[self._head_off + 18:self._head_off + 20])[0] or 1000
@@ -294,8 +343,16 @@ class Ttf(object):
 
 
 
+
+
+
+
     def gid(self, ch):
         return self._cmap.get(ord(ch), 0)
+
+
+
+
 
 
 
@@ -311,9 +368,21 @@ class Ttf(object):
 
 
 
+
+
+
+
+
+
+
+
 def _n(v):
     s = ('%.2f' % float(v)).rstrip('0').rstrip('.')
     return s if s else '0'
+
+
+
+
 
 
 
@@ -390,11 +459,139 @@ class SimplePdf(object):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     def _page_break(self):
         if self.cur:
             self.pages.append(self.cur)
         self.cur = []
         self.y = PAGE_H - MARGIN
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -547,6 +744,70 @@ class SimplePdf(object):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     def _put(self, s, size, key):
         font = self.bold if key == 'bold' else self.reg
         if font is None:
@@ -558,6 +819,70 @@ class SimplePdf(object):
             hexs = ''.join('%04X' % font.gid(ch) for ch in ln)
             self.cur.append((key, size, MARGIN, self.y, hexs))
             self.y -= size * 1.35
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -688,8 +1013,120 @@ class SimplePdf(object):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     def body(self, s, size):
         self._put(s, size, 'reg')
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -808,10 +1245,138 @@ class SimplePdf(object):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
         def add(body):
             n = len(order) + 1
             order.append(body)
             return n
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -1092,6 +1657,134 @@ class SimplePdf(object):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 def mini_build_pdf(notes, app_version, font_dir):
     """Собирает PDF заметок. Возвращает (bytes, note) — note для статуса."""
     import os as _os
@@ -1139,8 +1832,12 @@ def mini_build_pdf(notes, app_version, font_dir):
         return None, str(e)[:160]
 
 
+
+
 crash_log_boot = crash_write('BOOT', 'imports kivy ok')
 from kivy.base import ExceptionHandler, ExceptionManager
+
+
 
 
 class _KivyCrashHandler(ExceptionHandler):
@@ -1152,7 +1849,11 @@ class _KivyCrashHandler(ExceptionHandler):
         return ExceptionManager.PASS
 
 
+
+
 ExceptionManager.add_handler(_KivyCrashHandler())
+
+
 
 
 ANDROID = False
@@ -1188,7 +1889,7 @@ try:
         ContentValues = None
     try:
         MediaStoreAudioMedia = autoclass(
-            'android.provider.MediaStore$Audio$Media')
+            'android.provider.MediaStoreMedia')
     except Exception:
         MediaStoreAudioMedia = None
     try:
@@ -1200,6 +1901,8 @@ try:
         Environment = autoclass('android.os.Environment')
     except Exception:
         Environment = None
+
+
 
 
     MediaPlayer = autoclass('android.media.MediaPlayer')
@@ -1223,9 +1926,13 @@ try:
             self.app.ay = 0.0
 
 
+
+
         @java_method('(Landroid/hardware/Sensor;I)V')
         def onAccuracyChanged(self, sensor, accuracy):
             pass
+
+
 
 
         @java_method('(Landroid/hardware/SensorEvent;)V')
@@ -1242,15 +1949,37 @@ except Exception as e:
 crash_write('BOOT', 'android block done, ANDROID={}'.format(ANDROID))
 
 
+def fix_thread_classloader():
+    """Фоновые Python-потоки создаются без Java-контекста: их загрузчик
+    классов пуст (DexPathList[[directory ""]]), и классы из APK для них
+    невидимы. Назначаем потоку загрузчик активити — org.vosk.* становятся
+    доступны. Вызывать первой строкой в каждом фоновом потоке."""
+    if not ANDROID:
+        return
+    try:
+        Thread = autoclass('java.lang.Thread')
+        act = autoclass('org.kivy.android.PythonActivity')
+        Thread.currentThread().setContextClassLoader(
+            act.mActivity.getClassLoader())
+    except Exception as e:
+        crash_write('CL', 'classloader fix failed: ' + str(e)[:300])
+
+
+
+
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
 NOTES_BAK = 'notes_backup.json'
-APP_VERSION = '1.12.18'
+APP_VERSION = '1.12.19'
+
+
 
 
 LONG_TAP_SEC = 0.8
 DEFAULT_TAG = 'Без темы'
+
+
 
 
 TAG_COLORS = [
@@ -1269,6 +1998,8 @@ def tag_color(tag):
     return TAG_COLORS[idx]
 
 
+
+
 def all_tags(notes):
     tags = []
     for n in notes:
@@ -1280,10 +2011,16 @@ def all_tags(notes):
 
 
 
+
+
+
+
 def with_bg(widget, rgba):
     with widget.canvas.before:
         widget._bg = Color(*rgba)
         widget._bg_rect = Rectangle(pos=widget.pos, size=widget.size)
+
+
 
 
     def _sync(instance, value):
@@ -1364,14 +2101,22 @@ class WatermarkLabel(Label):
         with self.canvas.after:
 
 
+
+
            PopMatrix()
         self.bind(pos=self._sync_rot, size=self._sync_rot)
+
+
 
 
     def _sync_rot(self, *args):
         self._rot.origin = self.center
         self._rot.axis = (0, 0, 1)
         self._rot.angle = self._angle
+
+
+
+
 
 
 
@@ -1394,11 +2139,17 @@ class LongTapArea(BoxLayout):
 
 
 
+
+
+
+
     def _on_down(self, inst, touch):
         try:
             if self._ev is None and self.collide_point(*touch.pos):
                 self._ev = Clock.schedule_once(self._fire, LONG_TAP_SEC)
         except Exception as e:
+
+
 
 
            print('LongTapArea down failed:', e)
@@ -1810,7 +2561,279 @@ class NoteItem(BoxLayout):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 def read_stream_size(src):
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -2004,6 +3027,166 @@ def build_pdf(notes):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 # ============================================================
 # Офлайн-расшифровка: vosk-android (Java-библиотека) через pyjnius.
 # Модель (vosk-model-small-ru-0.22, ~45 МБ) скачивается workflow при
@@ -2018,10 +3201,14 @@ def _vosk_cls():
     """Ленивые классы vosk — грузятся только при первом вызове."""
     global _vosk_classes
     if _vosk_classes is None:
-        _vosk_classes = {
-            'Model': autoclass('org.vosk.Model'),
-            'Recognizer': autoclass('org.vosk.Recognizer'),
-        }
+        try:
+            _vosk_classes = {
+                'Model': autoclass('org.vosk.Model'),
+                'Recognizer': autoclass('org.vosk.Recognizer'),
+            }
+        except Exception:
+            crash_tb('VOSK_CLASSES')
+            raise
     return _vosk_classes
 def ensure_model_unpacked(user_data_dir):
     """Распаковывает модель из APK в приватный каталог (один раз).
@@ -2073,6 +3260,8 @@ def ensure_model_unpacked(user_data_dir):
         # архив без внутренней папки — модель лежит прямо в каталоге
         return user_data_dir
     raise Exception('модель распакована, но папка conf не найдена')
+
+
 
 
 def decode_audio(source_path, errors):
@@ -2258,6 +3447,70 @@ def decode_audio(source_path, errors):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 def resample_to_16k_mono(pcm, sr, ch):
     """Приводит PCM к моно 16 кГц (линейная интерполяция)."""
     a = array.array('h')
@@ -2284,6 +3537,38 @@ def resample_to_16k_mono(pcm, sr, ch):
         frac = posf - p0
         out.append(int(mono[p0] * (1.0 - frac) + mono[p1] * frac))
     return out.tobytes()
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -2355,6 +3640,38 @@ def _vosk_model_if_loaded(model_dir):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 def transcribe_pcm(model_dir, pcm, errors):
     """Прогоняет PCM 16к моно через vosk. Возвращает текст."""
     global _vosk_model
@@ -2388,6 +3705,70 @@ def transcribe_pcm(model_dir, pcm, errors):
         except Exception:
             pass
     return ' '.join(words).strip()
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -2614,6 +3995,10 @@ class DictaphoneApp(App):
 
 
 
+
+
+
+
         try:
             if not os.path.isdir(self.user_data_dir):
                 os.makedirs(self.user_data_dir)
@@ -2622,6 +4007,12 @@ class DictaphoneApp(App):
         self.load_notes()
     def build(self):
         crash_write('BOOT', 'build() start')
+        try:
+            fix_thread_classloader()
+            _vosk_cls()
+            crash_write('BOOT', 'vosk classes preloaded on main thread')
+        except Exception:
+            crash_tb('BOOT_VOSK_PRELOAD')
         Window.clearcolor = (1, 1, 1, 1)
         root = FloatLayout()
         content = BoxLayout(orientation='vertical', padding=10, spacing=8)
@@ -2701,6 +4092,70 @@ class DictaphoneApp(App):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
         wm_corner = WatermarkLabel(
             text='SPUTNIK • v' + APP_VERSION,
             font_name=FONT_REGULAR,
@@ -2712,6 +4167,8 @@ class DictaphoneApp(App):
         def _sync_corner(inst, w):
             inst.text_size = (w, inst.height)
         wm_corner.bind(width=_sync_corner)
+
+
 
 
         wm_corner.pos_hint = {'x': 0.02, 'y': 0.005}
@@ -2832,6 +4289,38 @@ class DictaphoneApp(App):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
         content.add_widget(Label(
             text='Записи: Music/Sputnik (общедоступная папка)',
             font_name=FONT_REGULAR,
@@ -2843,6 +4332,10 @@ class DictaphoneApp(App):
         self.txt_note = TextInput(
             hint_text='Текст заметки (можно оставить пустым)',
             font_name=FONT_REGULAR,
+
+
+
+
 
 
 
@@ -2927,6 +4420,14 @@ class DictaphoneApp(App):
             crash_write('BOOT', 'notes list rebuilt: {}'.format(len(notes)))
         except Exception:
             crash_tb('NOTES-UI')
+
+
+
+
+
+
+
+
 
 
 
@@ -3071,6 +4572,14 @@ class DictaphoneApp(App):
         current = note.get('text') or ''
         if current == '(без текста)':
             current = ''
+
+
+
+
+
+
+
+
 
 
 
@@ -3263,6 +4772,38 @@ class DictaphoneApp(App):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     def tick_timer(self, dt):
         if self.is_paused:
             m = int(self.rec_accum)
@@ -3271,7 +4812,11 @@ class DictaphoneApp(App):
         if time.time() < getattr(self, 'status_hold', 0):
 
 
+
+
             return
+
+
 
 
         elapsed = int(self.rec_accum + (time.time() - self.rec_start))
@@ -3282,6 +4827,38 @@ class DictaphoneApp(App):
         else:
             self.lbl_status.text = 'Идёт запись: {:02d}:{:02d} • слов: {}'.format(
                 elapsed // 60, elapsed % 60, self._rt_words)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -3339,25 +4916,41 @@ class DictaphoneApp(App):
             try:
 
 
+
+
                 try:
+
+
 
 
                     self.recorder.resume()
 
 
+
+
                 except Exception:
+
+
 
 
                     self.recorder.start()
 
 
+
+
             except Exception as e:
+
+
 
 
                 self.show_status('Не продолжить запись: ' + str(e)[:80])
 
 
+
+
                 return
+
+
 
 
             self.is_paused = False
@@ -3365,6 +4958,38 @@ class DictaphoneApp(App):
             self.btn_pause.text = 'ПАУЗА'
             self.btn_pause.set_base((0.5, 0.5, 0.55, 1))
             self.show_status('Запись продолжается')
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -3466,6 +5091,38 @@ class DictaphoneApp(App):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     def stop_recording(self):
         rt_text = self._rt_stop_collect()
         try:
@@ -3483,6 +5140,22 @@ class DictaphoneApp(App):
             self.stop_timer()
             self.is_recording = False
             self.is_paused = False
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -3828,6 +5501,38 @@ class DictaphoneApp(App):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     def _transcribe_audio_path(self, note):
         """Путь к аудио заметки: приватный файл или копия из uri."""
         path = note.get('path', '')
@@ -3843,6 +5548,8 @@ class DictaphoneApp(App):
                     data = bytes(src.readAllBytes())
                 except Exception:
                     buf = bytearray()
+
+
 
 
                     while True:
@@ -3890,8 +5597,41 @@ class DictaphoneApp(App):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     def _transcribe_worker(self, note, path):
         """Весь тяжёлый путь в фоновом потоке; в интерфейс — через Clock."""
+        fix_thread_classloader()
         errors = []
         result = {'text': '', 'err': ''}
         try:
@@ -3937,6 +5677,38 @@ class DictaphoneApp(App):
             value = ''
         self.search_query = (value or '').strip().lower()
         self.refresh_notes_ui()
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -4046,6 +5818,38 @@ class DictaphoneApp(App):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     def _rt_start(self):
         """Параллельное распознавание с микрофона (vosk, офлайн)."""
         try:
@@ -4060,6 +5864,7 @@ class DictaphoneApp(App):
         except Exception as e:
             print('realtime start failed:', e)
     def _rt_worker(self):
+        fix_thread_classloader()
         rec = None
         audio = None
         try:
@@ -4081,6 +5886,10 @@ class DictaphoneApp(App):
                 int(AudioFormatCls.ENCODING_PCM_16BIT),
                 max(min_buf * 4, 16000))
             audio.startRecording()
+
+
+
+
 
 
 
@@ -4110,6 +5919,7 @@ class DictaphoneApp(App):
                 pass
         except Exception as e:
             self._rt_error = 'audio: ' + str(e)[:100]
+            crash_tb('RT')
         finally:
             try:
                 if rec is not None:
@@ -4186,12 +5996,76 @@ class DictaphoneApp(App):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     def _status_async(self, text):
         """Обновить статус из фонового потока безопасно."""
         try:
             Clock.schedule_once(lambda dt, t=text: self.show_status(t), 0)
         except Exception:
             self.show_status(text)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -4284,6 +6158,38 @@ class DictaphoneApp(App):
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     def save_notes(self):
         try:
             if not os.path.isdir(self.user_data_dir):
@@ -4303,31 +6209,51 @@ class DictaphoneApp(App):
     def show_status(self, text):
 
 
+
+
         self.lbl_status.text = text
+
+
 
 
         try:
 
 
+
+
             if str(text).startswith(('Не ', 'Ошибка', 'Пауза не')):
+
+
 
 
                 self.status_hold = time.time() + 6
 
 
+
+
             else:
+
+
 
 
                 self.status_hold = 0
 
 
+
+
         except Exception:
+
+
 
 
             self.status_hold = 0
 
 
+
+
         print('[STATUS]', text)
+
+
 
 
 def _crash_hook(t, v, tb):
@@ -4351,9 +6277,25 @@ if __name__ == "__main__":
 
 
 
+
+
+
+
+
+
+
+
         txt = traceback.format_exc()
         crash_write('RUN', txt)
         print("[CRASH]\n" + txt)          # попадёт и в logcat
+
+
+
+
+
+
+
+
 
 
 
@@ -4373,6 +6315,14 @@ if __name__ == "__main__":
 
 
 
+
+
+
+
+
+
+
+
             Window.clearcolor = (0.1, 0.1, 0.1, 1)
             lbl = Label(text=txt, halign="left", valign="top",
                         color=(1, 0.4, 0.4, 1),
@@ -4381,6 +6331,14 @@ if __name__ == "__main__":
             Window.add_widget(lbl)
         except Exception:
             pass
+
+
+
+
+
+
+
+
 
 
 
