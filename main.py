@@ -7,9 +7,6 @@ import threading
 import zipfile
 import array
 
-
-
-
 from kivy.app import App
 def ensure_rec_dir():
     # 1) пробуем общедоступную папку
@@ -1249,7 +1246,7 @@ RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
 NOTES_BAK = 'notes_backup.json'
-APP_VERSION = '1.12.17'
+APP_VERSION = '1.12.18'
 
 
 LONG_TAP_SEC = 0.8
