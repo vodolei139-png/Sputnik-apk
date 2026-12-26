@@ -5,8 +5,6 @@ import time
 import sys
 import threading
 import zipfile
-import gzip
-import tarfile
 import array
 
 
@@ -1251,7 +1249,7 @@ RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
 NOTES_BAK = 'notes_backup.json'
-APP_VERSION = '1.12.16'
+APP_VERSION = '1.12.17'
 
 
 LONG_TAP_SEC = 0.8
@@ -2030,37 +2028,33 @@ def _vosk_cls():
     return _vosk_classes
 def ensure_model_unpacked(user_data_dir):
     """Распаковывает модель из APK в приватный каталог (один раз).
-    Ищет архив под разными именами (models/*.zip, private.mp3/private.tar,
-    в т.ч. gzip-сжатые). Возвращает путь к папке модели или поднимает исключение."""
+    Ищет архив под разными именами (models/*.zip, assets/models/*.zip,
+    private.mp3/private.tar); понимает zip, gzip-сжатый zip и tar."""
     target = os.path.join(user_data_dir, MODEL_NAME)
     if os.path.isdir(os.path.join(target, 'conf')):
         return target
-    here = os.path.dirname(os.path.abspath(__file__))
+    app_dir = os.path.dirname(os.path.abspath(__file__))
     candidates = [
-        os.path.join(here, MODEL_ZIP_REL),
-        os.path.join(here, MODEL_NAME + '.zip'),
-        os.path.join(here, 'assets', 'private.mp3'),
-        os.path.join(here, 'assets', 'private.tar'),
-        os.path.join(here, 'private.mp3'),
-        os.path.join(here, 'private.tar'),
+        os.path.join(app_dir, 'assets', 'models',
+                     MODEL_NAME + '.zip'),
+        os.path.join(app_dir, 'models', MODEL_NAME + '.zip'),
+        os.path.join(app_dir, MODEL_NAME + '.zip'),
+        os.path.join(app_dir, 'assets', 'private.mp3'),
+        os.path.join(app_dir, 'assets', 'private.tar'),
     ]
     src = None
     for c in candidates:
-        try:
-            if os.path.exists(c):
-                src = c
-                break
-        except Exception:
-            pass
+        if os.path.exists(c):
+            src = c
+            break
     if src is None:
-        raise Exception('модель не найдена в APK: ' + MODEL_ZIP_REL)
+        raise Exception(
+            'модель не найдена в APK, проверял: ' +
+            ', '.join(os.path.relpath(c, app_dir) for c in candidates))
     stamp = time.time()
     try:
-        with open(src, 'rb') as f:
-            magic = f.read(2)
-        is_gzip = (magic == b'\x1f\x8b')
         try:
-            if is_gzip:
+            if src.endswith('.mp3'):
                 with gzip.open(src, 'rb') as gz, \
                         zipfile.ZipFile(gz) as zf:
                     zf.extractall(user_data_dir)
@@ -2082,68 +2076,6 @@ def ensure_model_unpacked(user_data_dir):
         # архив без внутренней папки — модель лежит прямо в каталоге
         return user_data_dir
     raise Exception('модель распакована, но папка conf не найдена')
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def decode_audio(source_path, errors):
@@ -3346,8 +3278,13 @@ class DictaphoneApp(App):
 
 
         elapsed = int(self.rec_accum + (time.time() - self.rec_start))
-        self.lbl_status.text = 'Идёт запись: {:02d}:{:02d} • слов: {}'.format(
-            elapsed // 60, elapsed % 60, self._rt_words)
+        if self._rt_error:
+            self.lbl_status.text = (
+                'Идёт запись: {:02d}:{:02d} • слов: 0 • РАСП: {}'.format(
+                    elapsed // 60, elapsed % 60, self._rt_error[:80]))
+        else:
+            self.lbl_status.text = 'Идёт запись: {:02d}:{:02d} • слов: {}'.format(
+                elapsed // 60, elapsed % 60, self._rt_words)
 
 
 
@@ -4129,9 +4066,11 @@ class DictaphoneApp(App):
         rec = None
         audio = None
         try:
+            self._rt_error = 'модель готовится...'
             model_dir = ensure_model_unpacked(self.user_data_dir)
             cls = _vosk_cls()
             rec = cls['Recognizer'](_vosk_model_if_loaded(model_dir), 16000.0)
+            self._rt_error = ''
             min_buf = int(AudioRecordCls.getMinBufferSize(
                 16000,
                 int(AudioFormatCls.CHANNEL_IN_MONO),
