@@ -26,7 +26,7 @@ android.archs = arm64-v8a
 android.allow_backup = True
 android.accept_sdk_license = True
 android.update_sdk = True
-
+android.add_gradle_repositories
 log_level = 2
 warn_on_root = 1
 
