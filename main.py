@@ -8,6 +8,7 @@ import zipfile
 import gzip
 import tarfile
 import array
+import wave
 from kivy.app import App
 def ensure_rec_dir():
     # 1) пробуем общедоступную папку
@@ -557,7 +558,7 @@ RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
 NOTES_BAK = 'notes_backup.json'
-APP_VERSION = '1.12.21'
+APP_VERSION = '1.12.22'
 LONG_TAP_SEC = 0.8
 DEFAULT_TAG = 'Без темы'
 TAG_COLORS = [
@@ -1214,7 +1215,7 @@ def save_to_music(temp_path):
     result['sdk'] = sdk
     if sdk >= 29:
         uri, uri_str, readback, actual_name = create_media_entry(
-            data, filename, 'audio/mp4',
+            data, filename, 'audio/wav',
             MediaStoreAudioMedia.EXTERNAL_CONTENT_URI, RECORD_DIR)
         if uri is None:
             result['note'] = 'MediaStore: запись не создана'
@@ -1812,11 +1813,6 @@ class DictaphoneApp(App):
             self.show_status('Пауза доступна только во время записи')
             return
         if not self.is_paused:
-            try:
-                self.recorder.pause()
-            except Exception as e:
-                self.show_status('Пауза не поддерживается: ' + str(e)[:80])
-                return
             self.rec_accum += time.time() - self.rec_start
             self.is_paused = True
             self._rt_paused = True
@@ -1824,14 +1820,6 @@ class DictaphoneApp(App):
             self.btn_pause.set_base((0.1, 0.5, 0.7, 1))
             self.tick_timer(0)
         else:
-            try:
-                try:
-                    self.recorder.resume()
-                except Exception:
-                    self.recorder.start()
-            except Exception as e:
-                self.show_status('Не продолжить запись: ' + str(e)[:80])
-                return
             self.is_paused = False
             self._rt_paused = False
             self.btn_pause.text = 'ПАУЗА'
@@ -1844,20 +1832,28 @@ class DictaphoneApp(App):
             else:
                 self.show_status('Запись доступна только на Android')
             return
+        perm_ok = None
+        try:
+            from android.permissions import check_permission
+            perm_ok = check_permission(Permission.RECORD_AUDIO)
+        except Exception:
+            perm_ok = None
+        if perm_ok is False:
+            try:
+                request_permissions([Permission.RECORD_AUDIO])
+            except Exception:
+                pass
+            self.show_status(
+                'Разрешите микрофон в диалоге и нажмите НАЧАТЬ ЗАПИСЬ ещё раз')
+            return
         try:
             if not os.path.isdir(self.user_data_dir):
                 os.makedirs(self.user_data_dir)
-            self.temp_path = os.path.join(self.user_data_dir, 'rec_tmp.m4a')
+            self.temp_path = os.path.join(self.user_data_dir, 'rec_tmp.wav')
             if os.path.exists(self.temp_path):
                 os.remove(self.temp_path)
-            rec = MediaRecorder()
-            rec.setAudioSource(AudioSource.MIC)
-            rec.setOutputFormat(OutputFormat.MPEG_4)
-            rec.setAudioEncoder(AudioEncoder.AAC)
-            rec.setOutputFile(self.temp_path)
-            rec.prepare()
-            rec.start()
-            self.recorder = rec
+            self.recorder = None
+            self._pcm_chunks = []
             self.is_recording = True
             self.rec_start = time.time()
             self.rec_accum = 0.0
@@ -1874,19 +1870,38 @@ class DictaphoneApp(App):
             self.btn_record.text = 'НАЧАТЬ ЗАПИСЬ'
             self.btn_record.set_base((0.85, 0.2, 0.2, 1))
             self.show_status('Ошибка записи: ' + str(e))
+    def _build_wav(self):
+        try:
+            chunks = list(getattr(self, '_pcm_chunks', []))
+            self._pcm_chunks = []
+            if not chunks:
+                return False
+            with wave.open(self.temp_path, 'wb') as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(16000)
+                for c in chunks:
+                    w.writeframes(c)
+            return (os.path.exists(self.temp_path)
+                    and os.path.getsize(self.temp_path) > 44)
+        except Exception as e:
+            crash_write('WAV', str(e)[:200])
+            return False
     def stop_recording(self):
         rt_text = self._rt_stop_collect()
         try:
-            if self.recorder:
-                self.recorder.stop()
-                self.recorder.release()
-                self.recorder = None
+            wav_ok = self._build_wav()
             self.stop_timer()
             self.is_recording = False
             self.is_paused = False
             self.btn_record.text = 'НАЧАТЬ ЗАПИСЬ'
             self.btn_record.set_base((0.85, 0.2, 0.2, 1))
-            self.publish_record(rt_text)
+            if wav_ok:
+                self.publish_record(rt_text)
+            elif getattr(self, '_rt_error', ''):
+                self.show_status('Запись не состоялась: ' + self._rt_error)
+            else:
+                self.show_status('Запись не состоялась: микрофон не дал данных')
         except Exception as e:
             self.stop_timer()
             self.is_recording = False
@@ -2356,8 +2371,11 @@ class DictaphoneApp(App):
                 if n <= 0:
                     time.sleep(0.01)
                     continue
-                if rec.acceptWaveForm(bytes(buf[:n]), n):
+                chunk = bytes(buf[:n])
+                if rec.acceptWaveForm(chunk, n):
                     self._rt_consume(rec)
+                if not self._rt_paused:
+                    self._pcm_chunks.append(chunk)
             try:
                 fr = json.loads(str(rec.getFinalResult()))
                 ftxt = fr.get('text', '')
