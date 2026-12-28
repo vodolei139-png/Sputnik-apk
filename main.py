@@ -1,15 +1,14 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 import os
 import json
 import time
 import sys
 import threading
 import zipfile
-import array
 import gzip
 import tarfile
+import array
 from kivy.app import App
-# === ПАПКИ И ЖУРНАЛ ОШИБОК ===
 def ensure_rec_dir():
     # 1) пробуем общедоступную папку
     pub = "/storage/emulated/0/Download/Sputnik"
@@ -43,6 +42,7 @@ FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
 CRASH_LOG_NAME = 'sputnik_crash.txt'
 rec_dir = ensure_rec_dir()
 tmp_path = os.path.join(rec_dir, "rec_tmp.m4a")
+# === ЛОГ И КРАШИ ===
 def _crash_paths():
     paths = []
     try:
@@ -143,7 +143,6 @@ def _quarantine_bad_sos():
 # Мини-PDF на чистом Python: без fpdf2, fonttools, pillow.
 # Кириллица — через встроенный TTF-шрифт (Identity-H).
 # ============================================================
-# === МИНИ-PDF (движок) ===
 import struct as _struct
 PAGE_W = 595.28
 PAGE_H = 841.89
@@ -253,6 +252,7 @@ class Ttf(object):
 def _n(v):
     s = ('%.2f' % float(v)).rstrip('0').rstrip('.')
     return s if s else '0'
+# === PDF ===
 class SimplePdf(object):
     def __init__(self, reg, bold):
         self.reg = reg if reg and reg.ok else None
@@ -403,7 +403,7 @@ class SimplePdf(object):
         out += ('trailer\n<< /Size %d /Root %d 0 R >>\nstartxref\n%d\n%%%%EOF\n'
                 % (len(order) + 1, catalog, xref_pos)).encode('latin-1')
         return bytes(out)
-# === PDF-СБОРКА ЗАМЕТОК ===
+# === PDF МИНИ ===
 def mini_build_pdf(notes, app_version, font_dir):
     """Собирает PDF заметок. Возвращает (bytes, note) — note для статуса."""
     import os as _os
@@ -449,7 +449,6 @@ def mini_build_pdf(notes, app_version, font_dir):
         return data, ''
     except Exception as e:
         return None, str(e)[:160]
-# === КРАШ-ХУКИ KIVY ===
 crash_log_boot = crash_write('BOOT', 'imports kivy ok')
 from kivy.base import ExceptionHandler, ExceptionManager
 class _KivyCrashHandler(ExceptionHandler):
@@ -460,11 +459,10 @@ class _KivyCrashHandler(ExceptionHandler):
             pass
         return ExceptionManager.PASS
 ExceptionManager.add_handler(_KivyCrashHandler())
-# === ANDROID-МОДУЛИ ===
 ANDROID = False
 ANDROID_ERR = ''
 try:
-    from jnius import (autoclass, cast, PythonJavaClass, java_method, jarray)
+    from jnius import autoclass, cast, PythonJavaClass, java_method
     from android.permissions import request_permissions, Permission
     ANDROID = True
     MediaRecorder = autoclass('android.media.MediaRecorder')
@@ -495,9 +493,8 @@ try:
     try:
         MediaStoreAudioMedia = autoclass(
             'android.provider.MediaStore$Audio$Media')
-    except Exception as e:
+    except Exception:
         MediaStoreAudioMedia = None
-        crash_write('BOOT', 'MediaStore Audio.Media failed: ' + str(e)[:120])
     try:
         MediaStoreDownloads = autoclass(
             'android.provider.MediaStore$Downloads')
@@ -541,7 +538,7 @@ except Exception as e:
     ANDROID = False
     ANDROID_ERR = str(e)
 crash_write('BOOT', 'android block done, ANDROID={}'.format(ANDROID))
-# === CLASSLOADER FIX ===
+# === VOSK FIX КЛАСС-ЛОАДЕР ===
 def fix_thread_classloader():
     """Фоновые Python-потоки создаются без Java-контекста: их загрузчик
     классов пуст (DexPathList[[directory ""]]), и классы из APK для них
@@ -556,12 +553,11 @@ def fix_thread_classloader():
             act.mActivity.getClassLoader())
     except Exception as e:
         crash_write('CL', 'classloader fix failed: ' + str(e)[:300])
-# === КОНСТАНТЫ ===
 RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
 NOTES_BAK = 'notes_backup.json'
-APP_VERSION = '1.12.20'
+APP_VERSION = '1.12.21'
 LONG_TAP_SEC = 0.8
 DEFAULT_TAG = 'Без темы'
 TAG_COLORS = [
@@ -721,6 +717,7 @@ class WrapLabel(Label):
 def fmt_mmss(total_ms):
     total_sec = int(total_ms // 1000)
     return '{:d}:{:02d}'.format(total_sec // 60, total_sec % 60)
+# === ЗАМЕТКИ И UI ===
 class NoteItem(BoxLayout):
     PALETTE = [
         (1.0, 0.97, 0.6, 1),
@@ -854,6 +851,7 @@ def read_stream_size(src):
                 break
             buf.append(c)
         return len(buf)
+# === PDF СБОРКА ===
 def build_pdf(notes):
     """Собирает PDF заметок на чистом Python (без fpdf2).
     Возвращает (bytes, текст_ошибки) — при ошибке data=None."""
@@ -867,20 +865,25 @@ def build_pdf(notes):
 # сборке и кладётся в APK; при первом нажатии РАСШИФРОВАТЬ
 # распаковывается в приватный каталог один раз.
 # ============================================================
-# === МОДЕЛЬ VOSK ===
 MODEL_ZIP_REL = 'models/vosk-model-small-ru-0.22.zip'
 MODEL_NAME = 'vosk-model-small-ru-0.22'
 _vosk_model = None
 _vosk_classes = None
+# === VOSK РАСПОЗНАВАНИЕ ===
 def _vosk_cls():
     """Ленивые классы vosk — грузятся только при первом вызове."""
     global _vosk_classes
     if _vosk_classes is None:
-        _vosk_classes = {
-            'Model': autoclass('org.vosk.Model'),
-            'Recognizer': autoclass('org.vosk.Recognizer'),
-        }
+        try:
+            _vosk_classes = {
+                'Model': autoclass('org.vosk.Model'),
+                'Recognizer': autoclass('org.vosk.Recognizer'),
+            }
+        except Exception:
+            crash_tb('VOSK_CLASSES')
+            raise
     return _vosk_classes
+# === VOSK МОДЕЛЬ ===
 def ensure_model_unpacked(user_data_dir):
     """Распаковывает модель из APK в приватный каталог (один раз).
     Ищет архив под разными именами (models/*.zip, assets/models/*.zip,
@@ -1051,6 +1054,7 @@ def decode_audio(source_path, errors):
                 ext.release()
         except Exception:
             pass
+# === РЕСЭМПЛИНГ ===
 def resample_to_16k_mono(pcm, sr, ch):
     """Приводит PCM к моно 16 кГц (линейная интерполяция)."""
     a = array.array('h')
@@ -1084,6 +1088,7 @@ def _vosk_model_if_loaded(model_dir):
     if _vosk_model is None:
         _vosk_model = cls['Model'](model_dir)
     return _vosk_model
+# === РАСШИФРОВКА ===
 def transcribe_pcm(model_dir, pcm, errors):
     """Прогоняет PCM 16к моно через vosk. Возвращает текст."""
     global _vosk_model
@@ -1117,7 +1122,7 @@ def transcribe_pcm(model_dir, pcm, errors):
         except Exception:
             pass
     return ' '.join(words).strip()
-# === СОХРАНЕНИЕ В MEDIASTORE ===
+# === СОХРАНЕНИЕ ЗАПИСИ ===
 def create_media_entry(data, filename, mime_type, collection, relative_path):
     """Создаёт свежую запись в MediaStore и возвращает
     (uri_obj, uri_str, размер, фактическое_имя).
@@ -1234,7 +1239,7 @@ def save_to_music(temp_path):
     except Exception as e:
         result['note'] = 'Copy: ' + str(e)[:120]
         return result
-# === ПРИЛОЖЕНИЕ ===
+# === ГЛАВНОЕ ПРИЛОЖЕНИЕ ===
 class DictaphoneApp(App):
     user_data_dir = StringProperty('')
     def __init__(self, **kwargs):
@@ -1285,14 +1290,12 @@ class DictaphoneApp(App):
         self.load_notes()
     def build(self):
         crash_write('BOOT', 'build() start')
-        if ANDROID:
-            try:
-                autoclass('org.vosk.Model')
-                autoclass('org.vosk.Recognizer')
-                crash_write('BOOT_VOSK_PRELOAD', 'ok')
-            except Exception as e:
-                crash_write('BOOT_VOSK_PRELOAD',
-                            'fail: ' + str(e)[:200])
+        try:
+            fix_thread_classloader()
+            _vosk_cls()
+            crash_write('BOOT', 'vosk classes preloaded on main thread')
+        except Exception:
+            crash_tb('BOOT_VOSK_PRELOAD')
         Window.clearcolor = (1, 1, 1, 1)
         root = FloatLayout()
         content = BoxLayout(orientation='vertical', padding=10, spacing=8)
@@ -1834,7 +1837,6 @@ class DictaphoneApp(App):
             self.btn_pause.text = 'ПАУЗА'
             self.btn_pause.set_base((0.5, 0.5, 0.55, 1))
             self.show_status('Запись продолжается')
-# === ЗАПИСЬ ===
     def start_recording(self):
         if not ANDROID:
             if ANDROID_ERR:
@@ -1928,7 +1930,6 @@ class DictaphoneApp(App):
                     note['tag'],
                     result.get('size', -1),
                     result.get('readback', -1)))
-# === ЭКСПОРТ И БЭКАП ===
     def export_note_pdf(self, note):
         """PDF одной заметки."""
         data, pdf_err = build_pdf([note])
@@ -2165,7 +2166,6 @@ class DictaphoneApp(App):
         if launched:
             self.show_status('Отправка [mp4]: файл {} б, uri {} б{}'.format(
                 private_size, uri_size, fresh_msg))
-# === РАСШИФРОВКА ===
     def transcribe_note(self, note):
         """Запускает офлайн-расшифровку аудио заметки (vosk, без интернета)."""
         if not ANDROID:
@@ -2218,10 +2218,10 @@ class DictaphoneApp(App):
         return None
     def _transcribe_worker(self, note, path):
         """Весь тяжёлый путь в фоновом потоке; в интерфейс — через Clock."""
+        fix_thread_classloader()
         errors = []
         result = {'text': '', 'err': ''}
         try:
-            fix_thread_classloader()
             self._status_async('Расшифровка: распаковываю модель...')
             model_dir = ensure_model_unpacked(self.user_data_dir)
             self._status_async('Расшифровка: декодирую аудио...')
@@ -2322,10 +2322,10 @@ class DictaphoneApp(App):
         except Exception as e:
             print('realtime start failed:', e)
     def _rt_worker(self):
+        fix_thread_classloader()
         rec = None
         audio = None
         try:
-            fix_thread_classloader()
             self._rt_error = 'модель готовится...'
             model_dir = ensure_model_unpacked(self.user_data_dir)
             cls = _vosk_cls()
@@ -2343,22 +2343,20 @@ class DictaphoneApp(App):
                 int(AudioFormatCls.CHANNEL_IN_MONO),
                 int(AudioFormatCls.ENCODING_PCM_16BIT),
                 max(min_buf * 4, 16000))
-            if int(audio.getState()) != int(AudioRecordCls.STATE_INITIALIZED):
-                self._rt_error = ('AudioRecord: не инициализирован, '
-                                  'микрофон занят MediaRecorder')
-                audio = None
-                return
             audio.startRecording()
-            jbuf = jarray.zeros(3200, 'b')
+            # bytearray pyjnius сам превращает в Java byte[] —
+            # никаких jarray, это и вызывало сбой 1.12.20
+            buf = bytearray(3200)
             while not self._rt_stop_flag:
                 if self._rt_paused:
                     time.sleep(0.10)
                     continue
-                n = int(audio.read(jbuf, 0, 3200))
+                # read(byte[], off, sizeInBytes): 1600 сэмплов = 3200 байт
+                n = int(audio.read(buf, 0, 3200))
                 if n <= 0:
                     time.sleep(0.01)
                     continue
-                if rec.acceptWaveForm(jbuf, n):
+                if rec.acceptWaveForm(bytes(buf[:n]), n):
                     self._rt_consume(rec)
             try:
                 fr = json.loads(str(rec.getFinalResult()))
@@ -2369,6 +2367,7 @@ class DictaphoneApp(App):
                 pass
         except Exception as e:
             self._rt_error = 'audio: ' + str(e)[:100]
+            crash_tb('RT')
         finally:
             try:
                 if rec is not None:
