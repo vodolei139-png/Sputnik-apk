@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 import os
 import json
 import time
@@ -42,7 +42,7 @@ FONT_BOLD = 'fonts/Montserrat-Bold.ttf'
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
 CRASH_LOG_NAME = 'sputnik_crash.txt'
 rec_dir = ensure_rec_dir()
-tmp_path = os.path.join(rec_dir, "rec_tmp.m4a")
+tmp_path = os.path.join(rec_dir, "rec_tmp.wav")
 # === ЛОГ И КРАШИ ===
 def _crash_paths():
     paths = []
@@ -558,7 +558,7 @@ RECORD_DIR = 'Music/Sputnik'
 EXPORT_DIR = 'Download/Sputnik'
 NOTES_FILE = 'notes.json'
 NOTES_BAK = 'notes_backup.json'
-APP_VERSION = '1.12.22'
+APP_VERSION = '1.12.23'
 LONG_TAP_SEC = 0.8
 DEFAULT_TAG = 'Без темы'
 TAG_COLORS = [
@@ -937,8 +937,20 @@ def ensure_model_unpacked(user_data_dir):
     raise Exception('модель распакована, но папка conf не найдена')
 # === ДЕКОДЕР АУДИО ===
 def decode_audio(source_path, errors):
-    """m4a/AAC -> PCM int16 через MediaExtractor + MediaCodec.
+    """WAV читается напрямую через модуль wave; m4a/AAC ->
+    PCM int16 через MediaExtractor + MediaCodec.
     Возвращает (bytes, sample_rate, channels) или (None, 0, 0)."""
+    # быстрый путь: наш собственный WAV (16 кГц моно) — без декодера
+    try:
+        if str(source_path).lower().endswith('.wav'):
+            with wave.open(str(source_path), 'rb') as w:
+                sr = int(w.getframerate())
+                ch = int(w.getnchannels())
+                pcm = w.readframes(w.getnframes())
+            return bytes(pcm), sr, ch
+    except Exception as e:
+        errors.append('wav: ' + str(e)[:120])
+        # не выходим — пробуем общий декодер ниже
     try:
         MediaExtractor = autoclass('android.media.MediaExtractor')
         MediaCodec = autoclass('android.media.MediaCodec')
@@ -1127,35 +1139,35 @@ def transcribe_pcm(model_dir, pcm, errors):
 def create_media_entry(data, filename, mime_type, collection, relative_path):
     """Создаёт свежую запись в MediaStore и возвращает
     (uri_obj, uri_str, размер, фактическое_имя).
-    Имя в базу уходит без расширения (прошивки сами дописывают его по
-    mime_type), затем читаем, что получилось фактически."""
+    Схема Android 10+: вставка со флагом is_pending=1, запись байтов,
+    затем снятие флага — только после этого файл становится видимым."""
     resolver = PythonActivity.mActivity.getContentResolver()
     base = filename.rsplit('.', 1)[0] if '.' in filename else filename
-    values = ContentValues()
-    values.put('title', base)
-    values.put('_display_name', base)
-    if mime_type:
-        values.put('mime_type', mime_type)
-    else:
+    def try_insert(pending):
+        values = ContentValues()
+        values.put('title', base)
+        values.put('_display_name', base)
+        if mime_type:
+            values.put('mime_type', mime_type)
+        else:
+            try:
+                values.putNull('mime_type')
+            except Exception:
+                values.put('mime_type', '')
+        values.put('relative_path', relative_path)
+        if pending:
+            try:
+                values.put('is_pending', 1)
+            except Exception:
+                pass
         try:
-            values.putNull('mime_type')
-        except Exception:
-            values.put('mime_type', '')
-    values.put('relative_path', relative_path)
-    uri = None
-    try:
-        uri = resolver.insert(collection, values)
-    except Exception as e:
-        print('fresh insert failed:', e)
-    if uri is None:
-        values2 = ContentValues()
-        values2.put('title', base)
-        values2.put('mime_type', mime_type)
-        values2.put('relative_path', relative_path)
-        try:
-            uri = resolver.insert(collection, values2)
+            return resolver.insert(collection, values)
         except Exception as e:
-            print('fresh base insert failed:', e)
+            print('insert pending={} failed:'.format(pending), e)
+            return None
+    uri = try_insert(True)
+    if uri is None:
+        uri = try_insert(False)
     if uri is None:
         return None, '', -1, base
     try:
@@ -1165,7 +1177,18 @@ def create_media_entry(data, filename, mime_type, collection, relative_path):
         out_stream.close()
     except Exception as e:
         print('fresh write failed:', e)
+        try:
+            resolver.delete(uri, None, None)
+        except Exception:
+            pass
         return None, '', -1, base
+    # снимаем флаг is_pending — запись становится видимой всем
+    try:
+        done = ContentValues()
+        done.put('is_pending', 0)
+        resolver.update(uri, done, None, None)
+    except Exception as e:
+        print('pending clear failed:', e)
     actual_name = base
     try:
         cursor = resolver.query(uri, None, None, None, None)
@@ -1186,7 +1209,7 @@ def create_media_entry(data, filename, mime_type, collection, relative_path):
     print('actual media name:', actual_name)
     return uri, str(uri), readback, actual_name
 def save_to_music(temp_path):
-    filename = 'rec_' + time.strftime('%Y%m%d_%H%M%S') + '.m4a'
+    filename = 'rec_' + time.strftime('%Y%m%d_%H%M%S') + '.wav'
     result = {'path': '', 'uri': '', 'filename': filename, 'note': None}
     if not ANDROID:
         result['path'] = temp_path
@@ -1194,7 +1217,7 @@ def save_to_music(temp_path):
         return result
     private_path = os.path.join(
         os.path.dirname(temp_path),
-        filename.replace('.m4a', '_p.m4a'))
+        filename.replace('.wav', '_p.wav'))
     try:
         os.rename(temp_path, private_path)
     except Exception:
@@ -2110,7 +2133,8 @@ class DictaphoneApp(App):
             if not path or not os.path.exists(path):
                 return None
             try:
-                tmp = os.path.join(self.user_data_dir, 'play_tmp.m4a')
+                tmp = os.path.join(self.user_data_dir, 'play_tmp' + (
+                    os.path.splitext(path)[1] or '.wav'))
                 with open(path, 'rb') as f:
                     data = f.read()
                 with open(tmp, 'wb') as f:
@@ -2162,8 +2186,10 @@ class DictaphoneApp(App):
                     resolver.delete(uri_obj, None, None)
                 except Exception:
                     pass
+            mime = 'audio/wav' if private_path.lower().endswith(
+                '.wav') else 'audio/mp4'
             uri_obj, uri_str2, readback, actual_name = create_media_entry(
-                data, filename, 'audio/mp4',
+                data, filename, mime,
                 MediaStoreAudioMedia.EXTERNAL_CONTENT_URI, RECORD_DIR)
             if uri_obj is not None and readback == private_size:
                 note['uri'] = uri_str2
@@ -2177,9 +2203,12 @@ class DictaphoneApp(App):
                     'Свежая запись не удалась: файл {} б, uri {} б'.format(
                         private_size, readback))
                 return
-        launched = self.share_uri(uri_obj, 'audio/mp4', filename)
+        mime2 = 'audio/wav' if private_path.lower().endswith(
+            '.wav') else 'audio/mp4'
+        launched = self.share_uri(uri_obj, mime2, filename)
         if launched:
-            self.show_status('Отправка [mp4]: файл {} б, uri {} б{}'.format(
+            self.show_status('Отправка [{}]: файл {} б, uri {} б{}'.format(
+                mime2.split('/')[1],
                 private_size, uri_size, fresh_msg))
     def transcribe_note(self, note):
         """Запускает офлайн-расшифровку аудио заметки (vosk, без интернета)."""
@@ -2213,7 +2242,9 @@ class DictaphoneApp(App):
             try:
                 resolver = PythonActivity.mActivity.getContentResolver()
                 src = resolver.openInputStream(UriCls.parse(uri_str))
-                tmp = os.path.join(self.user_data_dir, 'trans_tmp.m4a')
+                ext = '.wav' if (note.get('filename') or '').lower(
+                    ).endswith('.wav') else '.m4a'
+                tmp = os.path.join(self.user_data_dir, 'trans_tmp' + ext)
                 try:
                     data = bytes(src.readAllBytes())
                 except Exception:
